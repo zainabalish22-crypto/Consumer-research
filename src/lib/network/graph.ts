@@ -5,7 +5,8 @@
  * tested without a browser.
  */
 
-export type Node = { id: string; label: string };
+/** kind: set for posts networks with both accounts and hashtags. */
+export type Node = { id: string; label: string; kind?: "account" | "hashtag" };
 export type Edge = { source: string; target: string; weight: number };
 export type Graph = { nodes: Node[]; edges: Edge[]; directed: boolean };
 

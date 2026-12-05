@@ -41,11 +41,11 @@ It brings five tools together:
 
 | Tool | What it is for | Status |
 | --- | --- | --- |
-| 3D shopping village | Participants walk through a realistic place, visit stores and buy | Scenes live; as a study step being finalised |
+| 3D shopping village | Participants walk through a realistic place, visit stores and buy | Live (scenes and the village as a study step) |
 | E-commerce simulator | A realistic online shop with a simulated checkout | Live |
 | Forms | Questionnaires, consent, screening, stimuli | Live |
 | Sentiment analysis | Summarise and compare texts the researcher has labelled | Live |
-| Social network analysis | Explore who is connected to whom | Upload live; analysis planned |
+| Social network analysis | Explore who is connected to whom | Live |
 
 A researcher can use each tool on its own, or combine the study tools (forms, e-commerce simulator, village) into **one study shared through one link**, with an **experimental engine** that assigns participants to conditions.
 
@@ -244,7 +244,7 @@ Browse or **search**; filter by **category** and "on offer"; **sort** by price; 
 
 ## 9. 3D shopping village
 
-**Status:** the 11 scenes are **Live** as demos (`/prototype/scenes`); the village **as a study step** is **being finalised**.
+**Status:** **Live.** The 11 scenes are also open as demos (`/prototype/scenes`).
 
 ### 9.1 Scenes (one per study)
 
@@ -366,7 +366,7 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
 
 1. **About** (`/tools/sentiment`): what you need, what you get, limits.
 2. **Upload** (signed in):
-   - a CSV, TSV or TXT file up to 50 MB; the encoding (UTF-8, UTF-16, Windows-1256) and separator (comma, semicolon, tab) are detected; damaged rows are listed by line, not silently dropped; empty rows are skipped;
+   - a CSV, TSV, TXT or Excel (.xlsx) file up to 50 MB (for a workbook, the first sheet with a table, with a sheet picker); the encoding (UTF-8, UTF-16, Windows-1256) and separator (comma, semicolon, tab) are detected; damaged rows are listed by line, not silently dropped; empty rows are skipped;
    - **match the columns:** text and label (required); optional second coder's label, account, category, language, dialect or country, date;
    - **labels** are recognised in Arabic and English words (positive/إيجابي…) or numbers from −1 to 1; unrecognised values are listed so the researcher maps them or leaves them out;
    - **anonymise accounts:** names are replaced with codes (A001…), and a private key file is saved to the researcher's device;
@@ -376,7 +376,7 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
    - **comparisons between groups** with a chi-square test and Cramér's V, warnings for small groups and unreliable tests;
    - **change over time** (day, week or month);
    - **coder agreement** (when a second coder's labels exist): percent agreement and **Krippendorff's alpha** with a plain reading, and a **list of disagreements** where the researcher chooses the final label (the counts update).
-4. **Export:** the final data (one row per uploaded row, with both coders' labels, the final label and its source), a summary (figures, group tables, tests), and a **method note** in plain language for a methods chapter.
+4. **Export:** one **Excel workbook** with everything, or separately: the final data (one row per uploaded row, with both coders' labels, the final label and its source), a summary (figures, group tables, tests), and a **method note** in plain language for a methods chapter.
 
 ### 13.2 Privacy
 
@@ -384,25 +384,47 @@ The file is read and analysed in the researcher's browser and is not uploaded; i
 
 ### 13.3 Planned
 
-Excel files; "Analyse sentiment" from a study's open-ended answers with a coding screen for one or two coders; automatic classification later, only after it is tested against human-coded samples per language and dialect.
+"Analyse sentiment" from a study's open-ended answers with a coding screen for one or two coders; automatic classification later, only after it is tested against human-coded samples per language and dialect.
 
 ---
 
 ## 14. Social network analysis tool
 
-**Status: upload Live; analysis Planned.**
+**Status: Live.** Everything is computed in the researcher's browser; nothing is uploaded.
 
-### 14.1 Upload (live)
+### 14.1 Upload
 
-- Edge lists as CSV, TSV or TXT, and **GEXF** and **GraphML** files.
-- **Import presets:** generic edge list, Gephi edge table, 4CAT or Communalytic export (the last flagged as not yet checked against real exports).
-- Choose the **source**, **target** and optional **weight** columns, and whether ties are **directed** or **undirected**.
+- Edge lists as **CSV, TSV, TXT or Excel (.xlsx)**, and **GEXF** and **GraphML** files. For an Excel workbook the first sheet with a table is read and the researcher can pick another sheet.
+- **Import presets:** generic edge list, Gephi edge table, 4CAT or Communalytic export (flagged as not yet checked against real exports), and **table of posts**.
+- Edge lists: choose the **source**, **target** and optional **weight** columns, and whether ties are **directed** or **undirected**.
 - **Checks:** rows with a blank end are left out; self-loops are kept and counted; repeated ties are merged with their weights added; blank or non-numeric weights count as 1; rows with the wrong number of cells are listed by line.
-- Shows the number of nodes and ties and the first ties; a sample edge list is provided.
+- Samples: an edge list and a table of posts (invented accounts, Arabic and English).
 
-### 14.2 Planned
+### 14.2 Posts to network
 
-A measures table (degree, betweenness, closeness, PageRank; density, clustering, components), communities with the Louvain method, an interactive graph (drag, zoom, filter, colour by community, PNG/SVG download), building a network from a table of posts (mentions, replies, shared hashtags), Excel files, and a plain-language method note. All computed in the browser.
+A table with one row per post: the account, the text, and optionally the account it replied to or reposted. Accounts are compared without capitals and without the @. The researcher picks one of four networks:
+
+| Network | Ties | Direction and weight |
+| --- | --- | --- |
+| Mentions | account → each @account in the text | directed; times mentioned |
+| Replies and reposts | account → the account in the reply/repost column | directed; times |
+| Shared hashtags | two accounts that used the same hashtag | undirected; number of shared hashtags. Hashtags used by more than 300 accounts are left out and listed |
+| Accounts and hashtags | account — hashtag (two kinds of node) | undirected; number of posts |
+
+Every account that posted is a node, even with no ties. Arabic handles and hashtags (with diacritics) are read as written; hashtags of digits only are ignored.
+
+### 14.3 Results
+
+- **The whole network:** nodes, ties, density, average degree, connected components and the largest one, strongly connected components and reciprocity (directed), average clustering, transitivity, diameter, average path length, number of communities and modularity.
+- **Graph:** drawn on screen with a ForceAtlas2-style layout (seeded, so the same file gives the same picture). Colour = community (eight colours, then grey for smaller ones); size = degree, betweenness, closeness or PageRank (researcher's choice); labels for none or the largest 10/30/100; filter by community and minimum degree; drag, zoom, move nodes, point at a node for its figures, select it to show its ties. **PNG and SVG** downloads on a white background with a legend.
+- **Communities:** Louvain method (resolution 1, weighted, undirected view, fixed order), numbered by size, with ties inside, ties to other communities and best-connected nodes.
+- **Measures for each node:** degree (in/out), weighted degree, betweenness, closeness, PageRank, clustering; sortable and searchable.
+- Definitions follow **NetworkX** (checked against its published values for Zachary's karate club). Up to **5,000 nodes** every figure is exact; above that betweenness, diameter and average path length are estimated from 1,000 sampled nodes and closeness is not calculated, and the page says so. The work runs in a background worker so the page stays responsive.
+
+### 14.4 Export
+
+- **Excel workbook:** sheets `nodes` (measures, community, component), `ties` (with each end's community), `communities`, `network` (whole-network figures) and a method note (right-to-left in Arabic).
+- **CSV** files for nodes and ties; a **GEXF** file for Gephi with the measures, communities, colours and layout; the graph as **PNG** or **SVG**; and the **method note** (Markdown) on its own: data, measures, results in brief and cautions.
 
 ---
 
@@ -481,15 +503,12 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 
 ## 18. Status and roadmap
 
-**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; sentiment analysis; network upload; 3D scenes as demos.
-
-**Being finalised:** the 3D village as a study step (built; final testing across all scenes before publishing).
+**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; sentiment analysis and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
 
 **Planned, in order:**
-1. Network analysis measures, communities, graph and posts-to-network; Excel files for both analysis tools.
-2. Sentiment analysis of a study's open-ended answers, with a coding screen.
-3. Email from hello@asdaalab.com: password reset, email confirmation, sharing a study with view or edit rights.
-4. The Asdaa Research Agent (award entry).
+1. Sentiment analysis of a study's open-ended answers, with a coding screen.
+2. Email from hello@asdaalab.com: password reset, email confirmation, sharing a study with view or edit rights.
+3. The Asdaa Research Agent (award entry).
 
 **Needed from the owner:** create the hello@asdaalab.com mailbox; add `ANTHROPIC_API_KEY` in Vercel.
 

@@ -6,7 +6,8 @@ import { useRouter } from "@/i18n/navigation";
 import { fold, guessColumns, readLabel, unreadValues, type Sentiment } from "@/lib/sentiment/normalize";
 import { sampleCsv, templateCsv } from "@/lib/sentiment/sample";
 import { COLUMN_ROLES, getDataset, setDataset, type ColumnRole, type SentimentDataset } from "@/lib/sentiment/session";
-import { decodeBytes, parseCsv, toCsv, type ParsedCsv } from "@/lib/tools/csv";
+import { parseCsv, toCsv, type ParsedCsv } from "@/lib/tools/csv";
+import { isTableName, readTableFile, withSheet, type TableFile } from "@/lib/tools/tableFile";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const SEP = { ",": "comma", ";": "semicolon", "\t": "tab" } as const;
@@ -47,23 +48,23 @@ export function SentimentUpload() {
     setData(d);
   };
 
-  function load(parsed: ParsedCsv, fileName: string, encoding: SentimentDataset["encoding"]) {
+  function load(parsed: ParsedCsv, fileName: string, encoding: SentimentDataset["encoding"], excel?: Pick<TableFile, "sheet" | "sheets">) {
     if (parsed.header.length < 2) return setError({ code: "oneColumn" });
     if (parsed.headerProblems.empty) return setError({ code: "emptyHeader", n: parsed.headerProblems.empty });
     if (parsed.headerProblems.duplicates.length) return setError({ code: "duplicateHeader", names: parsed.headerProblems.duplicates.join(", ") });
     if (parsed.rows.length === 0) return setError({ code: "empty" });
     setError(null);
     setAnonMsg(0);
-    update({ fileName, encoding, delimiter: parsed.delimiter, header: parsed.header, rows: parsed.rows, badRows: parsed.badRows, emptyRows: parsed.emptyRows, mapping: guessColumns(parsed.header), custom: [], resolved: [], anonymised: 0 });
+    update({ fileName, encoding, delimiter: parsed.delimiter, header: parsed.header, rows: parsed.rows, badRows: parsed.badRows, emptyRows: parsed.emptyRows, mapping: guessColumns(parsed.header), custom: [], resolved: [], anonymised: 0, sheet: excel?.sheet, sheets: excel?.sheets });
   }
 
   async function readFile(file: File) {
-    if (!/\.(csv|tsv|txt)$/i.test(file.name)) return setError({ code: "type" });
+    if (!isTableName(file.name)) return setError({ code: "type" });
     if (file.size > MAX_BYTES) return setError({ code: "size" });
     setBusy(true);
     try {
-      const { text, encoding } = decodeBytes(new Uint8Array(await file.arrayBuffer()));
-      load(parseCsv(text), file.name, encoding);
+      const f = await readTableFile(file);
+      load(f.parsed, file.name, f.encoding, f);
     } catch {
       setError({ code: "read" });
     } finally {
@@ -116,7 +117,7 @@ export function SentimentUpload() {
           <input
             ref={input}
             type="file"
-            accept=".csv,.tsv,.txt,text/csv"
+            accept=".csv,.tsv,.txt,.xlsx,text/csv"
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
@@ -185,14 +186,42 @@ export function SentimentUpload() {
         </div>
         <ul className="flex flex-wrap gap-x-8 gap-y-1 text-sm text-mist">
           <li>{t("rowsRead", { n: data.rows.length })}</li>
-          <li>
-            {t("encoding")}: <span dir="ltr">{data.encoding}</span>
-          </li>
-          <li>
-            {t("separator")}: {t(`separators.${SEP[data.delimiter]}`)}
-          </li>
+          {data.sheet ? (
+            <li>
+              {t("sheet")}: <span dir="auto">{data.sheet}</span>
+            </li>
+          ) : (
+            <>
+              <li>
+                {t("encoding")}: <span dir="ltr">{data.encoding}</span>
+              </li>
+              <li>
+                {t("separator")}: {t(`separators.${SEP[data.delimiter]}`)}
+              </li>
+            </>
+          )}
           {data.emptyRows > 0 && <li>{t("emptySkipped", { n: data.emptyRows })}</li>}
         </ul>
+        {data.sheets && data.sheets.length > 1 && (
+          <label className="flex max-w-md flex-col gap-1.5 text-[13px] font-medium text-mist">
+            <span>{t("sheetChoose")}</span>
+            <select
+              value={data.sheet}
+              onChange={(e) => {
+                const f = withSheet({ parsed: parseCsv(""), encoding: "utf-8", sheet: data.sheet, sheets: data.sheets }, e.target.value);
+                load(f.parsed, data.fileName, "utf-8", f);
+              }}
+              className={field}
+              dir="auto"
+            >
+              {data.sheets.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {data.badRows.length > 0 && (
           <div role="status" className="flex flex-col gap-1 rounded-md border border-warn/60 p-4 text-sm">
             <strong className="font-semibold text-warn">{t("rowsSkipped", { n: data.badRows.length })}</strong>

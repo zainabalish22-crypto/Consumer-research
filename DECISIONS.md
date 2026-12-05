@@ -2,6 +2,20 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-05 · Phase 4: social network analysis, and Excel for both analysis tools
+
+Owner's choices: all four posts-to-network options; node size chosen by the researcher; exports as Excel, CSV, GEXF and graph images.
+
+- **Excel without a library** (`src/lib/tools/xlsx.ts`): reading unzips with the browser's `DecompressionStream` and reads shared strings, inline strings, numbers, booleans and date-formatted cells (as ISO dates); writing makes an uncompressed zip with a bold, frozen header row and right-to-left sheets for Arabic notes. `tableFile.ts` reads CSV or Excel for both tools; the first sheet with a table is used, with a sheet picker.
+- **Measures** (`measures.ts`): NetworkX definitions (degree, Brandes betweenness normalised by (n-1)(n-2), Wasserman–Faust closeness on distances to the node, weighted PageRank 0.85, clustering, transitivity, components, strongly connected components, reciprocity, diameter and average path length on the undirected view). Matches NetworkX's published karate-club values exactly. Exact up to 5,000 nodes; above that betweenness, diameter and path length use 1,000 seeded sample nodes and closeness is skipped, and the page says so. Density and paths leave self-loops out.
+- **Communities** (`louvain.ts`): Louvain, resolution 1, weighted, undirected view, seeded node order; numbered by size; modularity reported.
+- **Layout** (`layout.ts`): ForceAtlas2-style forces with a Barnes–Hut quadtree and "strong" gravity (lone nodes and small components stay near the main network); seeded; drawn while it settles; positions reused for GEXF and pictures.
+- **Posts to network** (`posts.ts`): mentions, replies/reposts, shared hashtags (hashtags used by more than 300 accounts left out and listed), accounts and hashtags; accounts compared without case or @; every posting account is a node.
+- **Pages:** results (whole-network figures, interactive canvas graph with size/labels/community/degree filters, PNG/SVG, communities table, sortable measures table) and export (Excel workbook, nodes/ties CSV, GEXF, PNG, SVG, method note). Measures run in a Web Worker.
+- **Sentiment:** reads Excel, and exports one Excel workbook (final data, summary, method note) besides the separate files.
+- **About page:** removed two claims of features that do not exist (a second file of account attributes; colouring by sentiment) and stated the 5,000-node limit.
+- **Checked:** `scripts/check-network.ts` (karate club against NetworkX; speed on 5,000 and 8,000 nodes), `scripts/check-xlsx-posts.ts` (Excel round trip with Arabic; an Excel-style compressed workbook with shared strings and dates; the four posts networks). In the browser: sample posts → results → graph selection and tooltip → every export, in English and Arabic; an Excel sentiment file with a notes sheet first. Production build passes.
+
 ## 2026-12-05 · Phase 3: the 3D village as a study step
 
 Owner's choices: one scene per study; up to five stores, empty places shown as closed shops; the researcher picks per study between a light circle for everyone and a figure linked to a gender question (other answers get the circle); window adverts may be images or short videos; full store setup; a product screen on entering; the step ends by one purchase, basket and checkout, or a Done button after a minimum time.

@@ -19,6 +19,10 @@ export type Strings = {
 
 /** One row per uploaded row, including blank and unrecognised ones, with a status column. */
 export function dataCsv(d: DatasetInput, recsByRow: Map<number, Rec>, s: Strings): string {
+  return toCsv(dataRows(d, recsByRow, s));
+}
+
+export function dataRows(d: DatasetInput, recsByRow: Map<number, Rec>, s: Strings): (string | number)[][] {
   const resolved = new Map(d.resolved ?? []);
   const header = [s.headers.row, s.headers.text, s.headers.final, s.headers.first, s.headers.second, s.headers.source, ...GROUP_KEYS.map((k) => s.headers.group[k]), s.headers.date];
   const col = (name?: string) => (name ? d.header.indexOf(name) : -1);
@@ -44,11 +48,15 @@ export function dataCsv(d: DatasetInput, recsByRow: Map<number, Rec>, s: Strings
       iDate >= 0 ? r[iDate] : "",
     ];
   });
-  return toCsv([header, ...rows]);
+  return [header, ...rows];
 }
 
 /** Summary figures and the group comparison, one table. */
 export function summaryCsv(d: DatasetInput, records: Rec[], numeric: boolean, ag: Agreement | null, leftOut: number, s: Strings): string {
+  return toCsv(summaryRows(d, records, numeric, ag, leftOut, s));
+}
+
+export function summaryRows(d: DatasetInput, records: Rec[], numeric: boolean, ag: Agreement | null, leftOut: number, s: Strings): (string | number)[][] {
   const total = summarise(records, numeric);
   const rows: (string | number)[][] = [[s.summary.metric, s.summary.value]];
   rows.push([s.metrics.texts, total.n]);
@@ -67,7 +75,7 @@ export function summaryCsv(d: DatasetInput, records: Rec[], numeric: boolean, ag
     for (const g of c.groups) rows.push([g.name, g.n, g.counts.positive, g.counts.neutral, g.counts.negative, g.mean.toFixed(3), g.small ? "small" : ""]);
     if (c.test) rows.push([s.metrics.test, `chi2=${c.test.chi2.toFixed(3)}`, `df=${c.test.df}`, `p=${c.test.p.toFixed(4)}`, `V=${c.test.cramersV.toFixed(3)}`]);
   }
-  return toCsv(rows);
+  return rows;
 }
 
 /** Plain-language methods note, to adapt for a methods chapter. */

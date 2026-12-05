@@ -36,6 +36,7 @@ Marketplace or single-brand layout; checkout ends the task; prices, offers, ads,
 ## Analysis tools
 
 - **Network (first working version):** measures table, Louvain communities, interactive graph (PNG/SVG), and posts-to-network. Excel files read in the browser.
+  - Phase 4 answers (owner, 2026-12-05): posts can become **all four** networks (mentions; replies/reposts; shared hashtags; accounts and hashtags), one chosen at a time. Node size: **the researcher picks** (degree, betweenness, closeness, PageRank; degree first); colour is the community. Export: **Excel workbook, CSV files, Gephi (GEXF) file and graph image** (PNG/SVG), plus the method note.
 - **Sentiment:** done. Add: Excel files; and from a study's Responses, "Analyse sentiment" opens open-ended answers in a **coding screen** (first and second coder), then the usual results.
 
 ## Research assistant

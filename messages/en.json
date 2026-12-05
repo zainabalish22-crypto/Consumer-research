@@ -762,17 +762,16 @@
     "network": {
       "name": "Social network analysis",
       "summary": "See how accounts are connected: who is central, which communities form, and how dense the network is.",
-      "need1": "A CSV or Excel file with one row per connection (an edge list): a source column and a target column. A weight column is optional. Exports from 4CAT and Communalytic, and Gephi's GEXF and GraphML files, are read directly.",
-      "need2": "Optional: a second file describing each account (type, followers, category), used to colour the network.",
+      "need1": "A CSV or Excel file with one row per connection (an edge list): a source column and a target column. A weight column is optional. Gephi's GEXF and GraphML files are read directly.",
       "need3": "Whether connections have a direction (A mentions B) or not (A and B are linked).",
       "get1": "For each account: degree, betweenness, closeness and PageRank.",
       "get2": "For the whole network: density, clustering, number of connected components and diameter.",
       "get3": "Communities found with the Louvain method, coloured automatically.",
-      "get4": "An interactive network you can drag, zoom and filter, with PNG, SVG and CSV exports.",
-      "get5": "A short report that explains the numbers in plain language, with the method, the settings and the usual cautions, ready for a methods chapter.",
-      "limit1": "Networks up to about 50,000 accounts are shown interactively. For very large networks some measures are estimated, and the results say so.",
-      "limit2": "If your file has a sentiment column, accounts can be coloured by sentiment.",
-      "need4": "No edge list? Upload a table of posts (author, text, date) and the tool builds the network from mentions, replies and shared hashtags."
+      "get4": "An interactive network you can drag, zoom and filter, coloured by community and sized by the measure you choose, saved as PNG or SVG.",
+      "get5": "Excel, CSV and Gephi files, and a short method note that explains the measures, the settings and the usual cautions, ready to adapt for a methods chapter.",
+      "limit1": "Every measure is exact for networks up to 5,000 nodes. Above that, betweenness, diameter and average path length are estimated from 1,000 sampled nodes and closeness is not calculated; the results say so.",
+      "limit2": "Communities are found by the Louvain method with a fixed order, so the same file always gives the same communities. A different tool or order may split a few nodes differently.",
+      "need4": "No edge list? Upload a table of posts (account, text, and optionally who it replied to) and the tool builds the network from mentions, replies, shared hashtags, or accounts and their hashtags."
     },
     "sentiment": {
       "name": "Sentiment analysis",
@@ -805,9 +804,9 @@
       "p5": "It does not collect data from social media platforms. You are responsible for how your data was obtained and for following the platform's terms and your institution's ethics rules."
     },
     "upload": {
-      "drop": "Drop a CSV file here, or choose one",
+      "drop": "Drop a CSV or Excel file here, or choose one",
       "choose": "Choose a file",
-      "formats": "CSV, up to 50 MB. The file stays on your device.",
+      "formats": "CSV or Excel (.xlsx), up to 50 MB. The file stays on your device.",
       "sample": "Try the sample file",
       "template": "Download a blank template",
       "reading": "Reading the file…",
@@ -827,7 +826,7 @@
       "skippedWhy": "These rows have a different number of cells from the header, usually because of an unclosed quote or a stray separator. Fix them in the file to include them.",
       "emptySkipped": "{n, plural, one {# empty row ignored} other {# empty rows ignored}}",
       "errors": {
-        "type": "This file is not a CSV file. Save your sheet as CSV (comma separated) and try again.",
+        "type": "This tool reads CSV, TSV, TXT or Excel (.xlsx) files.",
         "size": "This file is larger than 50 MB.",
         "empty": "The file has no rows below the header.",
         "oneColumn": "Only one column was found. Check that the file is separated by commas, semicolons or tabs.",
@@ -872,7 +871,9 @@
       "previewTitle": "First rows",
       "continue": "Continue to results",
       "notReady": "Match the text and label columns to continue.",
-      "disclaimer": "The labels are the researcher's responsibility. This tool only aggregates and displays them."
+      "disclaimer": "The labels are the researcher's responsibility. This tool only aggregates and displays them.",
+      "sheet": "Sheet",
+      "sheetChoose": "Sheet to read"
     },
     "results": {
       "noFile": "No file is loaded.",
@@ -987,12 +988,15 @@
       },
       "noData": "No data is loaded.",
       "noDataAction": "Upload a file first. Uploaded files are kept only while the page is open.",
-      "goUpload": "Go to upload"
+      "goUpload": "Go to upload",
+      "btnExcel": "Download the Excel workbook",
+      "excelHint": "One file with the final data, the summary and the method note. Or download each part on its own:",
+      "noteSheet": "method note"
     },
     "netUpload": {
-      "drop": "Drop a CSV, TSV, GEXF or GraphML file here, or choose one",
+      "drop": "Drop a CSV, Excel, GEXF or GraphML file here, or choose one",
       "choose": "Choose a file",
-      "formats": "Edge lists (CSV, TSV, TXT), GEXF or GraphML, up to 50 MB. The file stays on your device.",
+      "formats": "Edge lists or tables of posts (CSV, TSV, TXT or Excel .xlsx), GEXF or GraphML, up to 50 MB. The file stays on your device.",
       "sample": "Try the sample edge list",
       "reading": "Reading the file…",
       "replace": "Use a different file",
@@ -1014,7 +1018,8 @@
       "presets": {
         "edgeList": "Edge list (source, target, optional weight)",
         "gephi": "Gephi edge table",
-        "exportTool": "Export from 4CAT or Communalytic"
+        "exportTool": "Export from 4CAT or Communalytic",
+        "posts": "Table of posts (build the network from mentions, replies or hashtags)"
       },
       "exportToolNote": "The column names of 4CAT and Communalytic exports are not yet checked against real files. Check the matches below against your file before you rely on them.",
       "columnsTitle": "Columns",
@@ -1042,7 +1047,7 @@
       "continue": "Continue",
       "notReady": "Choose a source and a target column with at least one tie to continue.",
       "errors": {
-        "type": "This tool reads CSV, TSV, TXT, GEXF or GraphML files.",
+        "type": "This tool reads CSV, TSV, TXT, Excel (.xlsx), GEXF or GraphML files.",
         "size": "The file is larger than 50 MB.",
         "empty": "The file has no ties to read.",
         "oneColumn": "The file needs at least two columns: a source and a target.",
@@ -1050,11 +1055,189 @@
         "duplicateHeader": "These column headings are repeated: {names}. Rename them and try again.",
         "read": "The file could not be read.",
         "xml": "This GEXF or GraphML file is not valid XML."
-      }
+      },
+      "samplePosts": "Try the sample posts",
+      "sheet": "Sheet",
+      "sheetChoose": "Sheet to read",
+      "postsTitle": "Posts",
+      "postsHint": "One row per post. Accounts are compared without capitals and without the @, so @Noor and noor are the same account.",
+      "postCol": {
+        "author": "Account that posted",
+        "text": "Post text",
+        "replyTo": "Replied to or reposted (account)"
+      },
+      "postKindTitle": "Network to build",
+      "postKinds": {
+        "mentions": {
+          "name": "Mentions",
+          "body": "A tie from the account to each @account named in the post. Directed; the weight is how many times."
+        },
+        "replies": {
+          "name": "Replies and reposts",
+          "body": "A tie from the account to the account in the reply or repost column. Directed; the weight is how many times."
+        },
+        "sharedHashtags": {
+          "name": "Shared hashtags",
+          "body": "Two accounts are tied when they used the same hashtag. Undirected; the weight is how many hashtags they share. Hashtags used by more than {limit} accounts are left out, because they would tie almost everyone."
+        },
+        "accountHashtag": {
+          "name": "Accounts and hashtags",
+          "body": "Two kinds of node, accounts and hashtags, tied when an account used a hashtag. Undirected; the weight is the number of posts."
+        }
+      },
+      "postsRead": "{n} posts read; {tied} gave at least one tie.",
+      "postsNoAuthor": "{n} posts left out: the account was blank.",
+      "postsIsolated": "{n} accounts posted but have no ties. They are kept as nodes on their own.",
+      "postsHashtags": "{n} different hashtags found.",
+      "postsBigHashtags": "{n} hashtags left out because more than {limit} accounts used them:",
+      "notReadyPosts": "Choose the account column and the column this network needs, with at least one tie, to continue."
     },
     "studyOpen": {
       "shop": "Build a shop study",
       "forms": "Build a form"
+    },
+    "netResults": {
+      "noData": "No network is loaded.",
+      "noDataAction": "Upload a file",
+      "failed": "The measures could not be worked out for this network. Check the file on the upload step and try again.",
+      "working": "Working out the measures and communities…",
+      "workingHint": "This happens on your device. Large networks can take a minute.",
+      "summaryTitle": "The whole network",
+      "directedNote": "Ties have a direction. Clustering, components, diameter and path length treat them as undirected.",
+      "undirectedNote": "Ties have no direction.",
+      "sum": {
+        "nodes": "Nodes",
+        "ties": "Ties",
+        "density": "Density",
+        "avgDegree": "Average degree",
+        "avgDegreeDirected": "Average degree (in + out)",
+        "components": "Connected components",
+        "largest": "Largest component",
+        "strong": "Strongly connected components",
+        "reciprocity": "Reciprocity",
+        "avgClustering": "Average clustering",
+        "transitivity": "Transitivity",
+        "diameter": "Diameter",
+        "avgPath": "Average path length",
+        "communities": "Communities",
+        "modularity": "Modularity"
+      },
+      "estimated": "This network has more than {limit} nodes, so betweenness, diameter and average path length are estimated from 1,000 sampled nodes, and closeness is not calculated.",
+      "bipartiteNote": "This network has two kinds of node (accounts and hashtags). Clustering and density mean less here, because accounts link only to hashtags.",
+      "selfLoopNote": "{n} ties start and end at the same node. They count in degree but not in paths, density or clustering.",
+      "graphTitle": "Network graph",
+      "graphHint": "Colour shows the community. Choose what sets node size; filter by community or by degree.",
+      "communitiesTitle": "Communities",
+      "communitiesHint": "Found with the Louvain method. Modularity {q} (above about 0.3 usually means clear communities).",
+      "col": {
+        "community": "Community",
+        "nodes": "Nodes",
+        "inside": "Ties inside",
+        "outside": "Ties to others",
+        "top": "Best-connected nodes",
+        "label": "Node",
+        "degree": "Degree",
+        "inDegree": "In-degree",
+        "outDegree": "Out-degree",
+        "strength": "Weighted degree",
+        "betweenness": "Betweenness",
+        "closeness": "Closeness",
+        "pagerank": "PageRank",
+        "clustering": "Clustering"
+      },
+      "communityN": "Community {n}",
+      "moreCommunities": "{n} smaller communities are in the export files.",
+      "nodesTitle": "Measures for each node",
+      "nodesHint": "Select a column heading to sort. All nodes are in the export files.",
+      "search": "Find a node",
+      "prev": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages} ({n} nodes)",
+      "toExport": "Continue to export",
+      "sizeBy": "Node size",
+      "measure": {
+        "degree": "Degree",
+        "betweenness": "Betweenness",
+        "closeness": "Closeness",
+        "pagerank": "PageRank"
+      },
+      "labels": "Labels",
+      "labelsNone": "No labels",
+      "labelsTop": "Largest {n}",
+      "showCommunity": "Show",
+      "allCommunities": "All communities",
+      "otherCommunities": "Smaller communities",
+      "minDegree": "Minimum degree",
+      "graphAlt": "Network graph of {nodes} nodes and {ties} ties in {communities} communities. The same figures are in the tables below.",
+      "settling": "Arranging the network… {p}%",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit to view",
+      "legendTitle": "Communities",
+      "downloadPng": "Download PNG",
+      "downloadSvg": "Download SVG",
+      "graphHelp": "Drag the background to move, scroll or use + and − to zoom, drag a node to move it, and select a node to show its ties. Downloads use a white background."
+    },
+    "netExport": {
+      "excelTitle": "Excel workbook",
+      "excelHint": "One file with a sheet for each node and its measures, every tie, the communities, the whole-network figures and a method note. Column names are in English so they match analysis software.",
+      "btnExcel": "Download the Excel workbook",
+      "filesTitle": "Other files",
+      "filesHint": "CSV files for R, SPSS or Python; a GEXF file to keep working in Gephi, with the communities, measures and layout; the graph as a picture; and the method note on its own.",
+      "btnNodes": "Nodes and measures (CSV)",
+      "btnTies": "Ties (CSV)",
+      "btnGexf": "Gephi file (GEXF)",
+      "btnPng": "Graph (PNG)",
+      "btnSvg": "Graph (SVG)",
+      "btnNote": "Method note",
+      "preparing": "Preparing the file…",
+      "exportNote": "Files are made on your device. CSV files are UTF-8 with a byte order mark, so Excel shows Arabic correctly.",
+      "noteSheet": "method note",
+      "note": {
+        "title": "Social network analysis: method note",
+        "generated": "Generated",
+        "file": "File",
+        "dataTitle": "Data",
+        "fromEdges": "The network was read from an edge list: one row per tie, from a source to a target. Repeated ties were merged and their weights added.",
+        "fromGraphFile": "The network was read from a GEXF or GraphML file.",
+        "fromPosts": {
+          "mentions": "The network was built from a table of posts: a directed tie from each account to every account it mentioned (@account), weighted by the number of mentions.",
+          "replies": "The network was built from a table of posts: a directed tie from each account to the account it replied to or reposted, weighted by the number of times.",
+          "sharedHashtags": "The network was built from a table of posts: an undirected tie between two accounts that used the same hashtag, weighted by the number of hashtags they share.",
+          "accountHashtag": "The network was built from a table of posts as a two-mode network: accounts and hashtags, tied when an account used a hashtag, weighted by the number of posts."
+        },
+        "size": "{nodes} nodes and {ties} ties (directed: {directed}).",
+        "merged": "{n} repeated ties were merged.",
+        "blank": "{n} rows had a blank source or target and were left out.",
+        "badWeights": "{n} weights were blank or not numbers and were counted as 1.",
+        "weighted": "Tie weights were used for weighted degree, PageRank and communities. Paths (betweenness, closeness, diameter) count steps and do not use weights.",
+        "unweighted": "The ties had no weights; every tie counts as 1.",
+        "posts": "{n} posts were read; {tied} gave at least one tie. Every account that posted is a node, even with no ties.",
+        "noAuthor": "{n} posts with no account were left out.",
+        "bigHashtags": "{n} hashtags used by very many accounts were left out of the shared-hashtag ties: {tags}.",
+        "selfLoops": "{n} ties start and end at the same node. They count in degree but not in paths, density or clustering.",
+        "measuresTitle": "Measures",
+        "measures": [
+          "Degree: the number of tie ends at a node (in- and out-degree for directed networks); weighted degree adds the weights.",
+          "Betweenness: the share of shortest paths between other nodes that pass through the node (Brandes' algorithm), normalised by (n-1)(n-2).",
+          "Closeness: how close a node is to the nodes it can reach, with the Wasserman–Faust correction for networks that are not fully connected; directed networks use distances to the node.",
+          "PageRank: damping factor 0.85, using tie weights.",
+          "Clustering: the share of a node's neighbours that are tied to each other; average clustering is the mean over all nodes, transitivity the share of closed triangles in the whole network.",
+          "Communities: the Louvain method (Blondel et al., 2008) at resolution 1 on the undirected, weighted network, with a fixed node order so the result can be repeated.",
+          "The definitions follow NetworkX, so every figure can be checked in Python."
+        ],
+        "estimated": "Because the network has more than 5,000 nodes, betweenness, diameter and average path length were estimated from 1,000 randomly sampled nodes (fixed seed), and closeness was not calculated.",
+        "resultsTitle": "Results in brief",
+        "resultsLine": "Density {density}; {components} connected components, the largest with {largest} nodes; average clustering {clustering}.",
+        "louvain": "{n} communities were found, with modularity {q}.",
+        "cautionsTitle": "Cautions",
+        "cautions": [
+          "A network is only as complete as the data collected: accounts and ties outside the collection are missing, and central positions can reflect how the data were gathered.",
+          "Centrality describes position in this network, not influence in general.",
+          "Communities are a summary of the tie pattern, not groups the accounts belong to; read them alongside the content.",
+          "Report how the data were collected, the period covered, and how accounts were anonymised."
+        ]
+      }
     }
   },
   "auth": {

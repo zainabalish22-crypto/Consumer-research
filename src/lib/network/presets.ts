@@ -4,7 +4,7 @@
  * The column names of 4CAT and Communalytic exports are not yet confirmed against real files,
  * so that preset says so until a sample export has been checked.
  */
-export const PRESET_IDS = ["edgeList", "gephi", "exportTool"] as const;
+export const PRESET_IDS = ["edgeList", "gephi", "exportTool", "posts"] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 
 const GUESS = {

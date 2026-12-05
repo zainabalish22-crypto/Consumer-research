@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
+import { NetworkExport } from "@/components/network/NetworkExport";
+import { NetworkResults } from "@/components/network/NetworkResults";
 import { NetworkUpload } from "@/components/network/NetworkUpload";
 import { SentimentExport } from "@/components/sentiment/SentimentExport";
 import { SentimentResults } from "@/components/sentiment/SentimentResults";
@@ -45,6 +47,10 @@ export default async function Page({
           <SentimentUpload />
         ) : tool === "network" && step === "upload" ? (
           <NetworkUpload />
+        ) : tool === "network" && step === "results" ? (
+          <NetworkResults />
+        ) : tool === "network" && step === "export" ? (
+          <NetworkExport />
         ) : tool === "sentiment" && step === "results" ? (
           <SentimentResults />
         ) : tool === "sentiment" && step === "export" ? (

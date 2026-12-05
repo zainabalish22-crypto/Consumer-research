@@ -1,11 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { buildRecords, summarise } from "@/lib/sentiment/aggregate";
 import { agreementOf, byRow } from "./SentimentReview";
-import { dataCsv, methodNote, summaryCsv, type Strings } from "@/lib/sentiment/exporter";
+import { dataCsv, dataRows, methodNote, summaryCsv, summaryRows, type Strings } from "@/lib/sentiment/exporter";
+import { noteRows, writeXlsx, XLSX_TYPE } from "@/lib/tools/xlsx";
 import { getDataset, type SentimentDataset } from "@/lib/sentiment/session";
 
 const panel = "flex flex-col gap-4 rounded-lg border border-line-2 bg-carbon p-6";
@@ -42,6 +43,7 @@ function save(name: string, text: string, type: string) {
 /** Final data, summary and a method note: exactly what was counted, with the agreement figures. */
 export function SentimentExport() {
   const t = useTranslations("tools.review");
+  const locale = useLocale();
   const [data, setData] = useState<SentimentDataset | null | undefined>(undefined);
   useEffect(() => setData(getDataset()), []);
 
@@ -80,6 +82,19 @@ export function SentimentExport() {
   const when = new Date().toISOString().slice(0, 16).replace("T", " ");
   const dataFile = () => save(`${slug}-final-data.csv`, dataCsv(data, byRow(built.records), strings), "text/csv");
   const summaryFile = () => save(`${slug}-summary.csv`, summaryCsv(data, built.records, numeric, ag, leftOut, strings), "text/csv");
+  const workbook = () => {
+    const bytes = writeXlsx([
+      { name: "final_data", rows: dataRows(data, byRow(built.records), strings) },
+      { name: "summary", rows: summaryRows(data, built.records, numeric, ag, leftOut, strings) },
+      { name: t("noteSheet"), rows: noteRows(methodNote(data, total, ag, numeric, strings, when)), rtl: locale === "ar", widths: [120] },
+    ]);
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_TYPE }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}-sentiment.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const noteFile = () => save(`${slug}-method-note.md`, methodNote(data, total, ag, numeric, strings, when), "text/markdown");
 
   return (
@@ -90,8 +105,12 @@ export function SentimentExport() {
         </h2>
         <p className="text-sm leading-relaxed text-dim">{t("exportHint")}</p>
       </div>
+      <button type="button" onClick={workbook} disabled={built.records.length === 0} className="min-h-12 self-start rounded-md bg-photon px-6 font-semibold text-void hover:bg-white disabled:opacity-40">
+        {t("btnExcel")}
+      </button>
+      <p className="text-sm leading-relaxed text-dim">{t("excelHint")}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <button type="button" onClick={dataFile} disabled={built.records.length === 0} className="min-h-12 rounded-md bg-photon px-4 font-semibold text-void hover:bg-white disabled:opacity-40">
+        <button type="button" onClick={dataFile} disabled={built.records.length === 0} className="min-h-12 rounded-md border border-line-3 px-4 font-semibold hover:border-photon disabled:opacity-40">
           {t("btnData")}
         </button>
         <button type="button" onClick={summaryFile} disabled={built.records.length === 0} className="min-h-12 rounded-md border border-line-3 px-4 font-semibold hover:border-photon disabled:opacity-40">

@@ -11,7 +11,7 @@ export type Step = (typeof STEPS)[number];
 
 /** Message keys for each analysis tool's "about" page. */
 export const TOOL_COPY: Record<AnalysisTool, { need: string[]; get: string[]; limits: string[]; disclaimer?: string }> = {
-  network: { need: ["need1", "need4", "need2", "need3"], get: ["get1", "get2", "get3", "get4", "get5"], limits: ["limit1", "limit2"] },
+  network: { need: ["need1", "need4", "need3"], get: ["get1", "get2", "get3", "get4", "get5"], limits: ["limit1", "limit2"] },
   sentiment: { need: ["need1", "need2", "need3"], get: ["get1", "get2", "get3", "get5", "get6", "get4"], limits: ["limit1", "limit2"], disclaimer: "disclaimer" },
 };
 

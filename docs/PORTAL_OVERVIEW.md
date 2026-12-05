@@ -3,7 +3,7 @@
 Asdaa Lab is a free, bilingual (Arabic and English) research platform for media, communication and social science researchers, many of them postgraduate students. It brings five tools together in one place: a 3D shopping village, an e-commerce simulator, forms, sentiment analysis and social network analysis. A researcher can use each tool on its own or combine them in a study shared with participants through one link.
 
 - **Website:** https://www.asdaalab.com (English at `/en`, Arabic at `/ar`)
-- **Status:** December 2026. Each section is marked **Live**, **Built, being finalised** (works on the development copy, not yet published) or **Planned**.
+- **Status:** December 2026. Each section is marked **Live** or **Planned**.
 
 ## Principles
 
@@ -61,11 +61,11 @@ For experiments with several conditions.
 - **Repeated sections:** a section can repeat once per level of a within-subjects factor; `{brand}` in its text shows the level being asked about, and answers are saved per level (`trust_A`, `trust_B`…).
 - **Preview as** any condition before publishing.
 
-## Tool 1: 3D shopping village
+## Tool 1: 3D shopping village · Live
 
-**Scenes · Live** (as a walk-through demo): eleven realistic places: garden village, futuristic district, shopping mall, strip mall, souq, food court, supermarket aisle, waterfront, airport duty-free, night market and luxury boulevard.
+**Scenes** (also open as walk-through demos): eleven realistic places: garden village, futuristic district, shopping mall, strip mall, souq, food court, supermarket aisle, waterfront, airport duty-free, night market and luxury boulevard.
 
-**As a study step · Built, being finalised**
+**As a study step**
 
 - The researcher picks **one scene** and sets up **up to five stores**: name, facade, colours, logo, a **window advert** (image or short muted video), an offer, and products with photos and prices. Empty store places appear as closed shops.
 - Offers, window adverts and prices can differ **per condition**.
@@ -103,18 +103,22 @@ A form builder in the spirit of Google Forms, with Asdaa Lab's own design.
 
 Summarises and compares sentiment labels the researcher has already assigned. **It does not classify text automatically.**
 
-- **Upload** a CSV of texts with a label column (words in Arabic or English, or numbers from −1 to 1). Arabic encodings from Excel and the separator are detected automatically; damaged rows are reported, not silently dropped. Unrecognised labels are listed for the researcher to decide.
+- **Upload** a CSV or Excel file of texts with a label column (words in Arabic or English, or numbers from −1 to 1). Arabic encodings from Excel and the separator are detected automatically; damaged rows are reported, not silently dropped. Unrecognised labels are listed for the researcher to decide.
 - **Anonymise accounts** by replacing names with codes; the key file stays on the researcher's device.
 - **Results:** the distribution and net sentiment; comparisons between groups (account, category, language, dialect) with a chi-square test and Cramér's V, with warnings for small groups; change over time.
 - **Two coders:** percent agreement and Krippendorff's alpha, and a list of disagreements where the researcher chooses the final label.
-- **Export:** the final data, a summary with the tests, and a plain-language method note for a methods chapter.
+- **Export:** one Excel workbook, or separately the final data, a summary with the tests, and a plain-language method note for a methods chapter.
 - Files are analysed on the researcher's device and never uploaded.
-- **Planned:** sending a study's open-ended answers straight to the tool with a coding screen; reading Excel files; automatic classification later, only after testing against human-coded samples.
+- **Planned:** sending a study's open-ended answers straight to the tool with a coding screen; automatic classification later, only after testing against human-coded samples.
 
-## Tool 5: Social network analysis · Partly built
+## Tool 5: Social network analysis · Live
 
-- **Live:** upload an edge list (CSV, TSV, GEXF or GraphML), with import presets, a choice of directed or undirected ties, and data checks (blank ends, self-loops, repeated ties merged with their weights added, non-numeric weights).
-- **Planned:** a measures table (degree, betweenness, closeness, PageRank; density, clustering, components), communities by the Louvain method, an interactive graph with PNG and SVG download, building a network from a table of posts (mentions, replies, hashtags), and Excel files.
+- **Upload** an edge list (CSV, TSV, Excel, GEXF or GraphML), with import presets, directed or undirected ties, and data checks (blank ends, self-loops, repeated ties merged with their weights added, non-numeric weights).
+- **Or build the network from a table of posts:** mentions, replies and reposts, shared hashtags, or accounts and their hashtags.
+- **Results:** whole-network figures (density, components, clustering, diameter, path length, reciprocity), communities by the Louvain method with modularity, and each node's degree, betweenness, closeness, PageRank and clustering, following NetworkX definitions. Exact up to 5,000 nodes; larger networks get sampled estimates, clearly marked.
+- **Interactive graph** coloured by community, sized by the measure the researcher picks, with filters, and PNG and SVG downloads.
+- **Export:** an Excel workbook, CSV files, a Gephi (GEXF) file and a plain-language method note.
+- Everything is computed on the researcher's device.
 
 ## Research assistant · Built (needs activation)
 
@@ -130,8 +134,6 @@ A panel in the studio and tools pages. It reads only the wording and structure o
 
 ## Still to come
 
-1. Finish and publish the 3D village as a study step.
-2. Network analysis measures, communities, graph and posts-to-network; Excel files for both analysis tools.
-3. Sentiment analysis of a study's open-ended answers, with a coding screen.
-4. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
-5. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.
+1. Sentiment analysis of a study's open-ended answers, with a coding screen.
+2. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
+3. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.

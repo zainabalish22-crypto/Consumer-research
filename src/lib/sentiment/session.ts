@@ -1,4 +1,5 @@
 import type { Delimiter, Encoding } from "@/lib/tools/csv";
+import type { SheetOut } from "@/lib/tools/xlsx";
 import type { Sentiment } from "./normalize";
 
 /**
@@ -25,6 +26,9 @@ export type SentimentDataset = {
   resolved: [number, Sentiment][];
   /** Number of accounts replaced with codes, when anonymising was used. */
   anonymised: number;
+  /** Excel files: the sheet in use, and all sheets so the researcher can switch. */
+  sheet?: string;
+  sheets?: SheetOut[];
 };
 
 let current: SentimentDataset | null = null;
