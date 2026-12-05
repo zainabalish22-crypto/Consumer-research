@@ -199,7 +199,7 @@ function Thumb({ src }: { src?: string }) {
  * A product's price, previous price, offer and sponsored placement per condition. Empty fields
  * keep the product's normal values.
  */
-function ProductVariants({ p, design, lang, onChange }: { p: Product; design: Design | undefined; lang: Lang; onChange: (v: ProductVariant[] | undefined) => void }) {
+export function ProductVariants({ p, design, lang, onChange, priceOnly = false }: { p: Pick<Product, "variants">; design: Design | undefined; lang: Lang; onChange: (v: ProductVariant[] | undefined) => void; priceOnly?: boolean }) {
   const t = useTranslations("studio.design");
   const factors = (design?.factors ?? []).filter((f) => f.kind === "between" && f.levels.length);
   if (!factors.length) return null;
@@ -221,18 +221,18 @@ function ProductVariants({ p, design, lang, onChange }: { p: Product; design: De
         f.levels.map((l) => {
           const v = find(f.id, l.id);
           return (
-            <div key={`${f.id}-${l.id}`} className="grid gap-2 sm:grid-cols-[8rem_5rem_5rem_1fr_auto] sm:items-center">
+            <div key={`${f.id}-${l.id}`} className={`grid gap-2 sm:items-center ${priceOnly ? "sm:grid-cols-[8rem_6rem_6rem]" : "sm:grid-cols-[8rem_5rem_5rem_1fr_auto]"}`}>
               <span className="text-[13px] text-mist">
                 {f.name}: {l.label[lang] || l.value}
               </span>
               <input inputMode="decimal" aria-label={t("vPrice")} placeholder={t("vPrice")} value={v?.price ?? ""} onChange={(e) => patch(f.id, l.id, { price: num(e.target.value) })} className={field} />
               <input inputMode="decimal" aria-label={t("vWas")} placeholder={t("vWas")} value={v?.was ?? ""} onChange={(e) => patch(f.id, l.id, { was: num(e.target.value) })} className={field} />
-              <input aria-label={t("vOffer")} placeholder={t("vOffer")} value={v?.offer?.[lang] ?? ""} onChange={(e) => patch(f.id, l.id, { offer: e.target.value ? { [lang]: e.target.value } : undefined })} className={field} />
-              <select aria-label={t("vSponsored")} value={v?.sponsored === undefined ? "" : v.sponsored ? "yes" : "no"} onChange={(e) => patch(f.id, l.id, { sponsored: e.target.value === "" ? undefined : e.target.value === "yes" })} className={field}>
+              {!priceOnly && <input aria-label={t("vOffer")} placeholder={t("vOffer")} value={v?.offer?.[lang] ?? ""} onChange={(e) => patch(f.id, l.id, { offer: e.target.value ? { [lang]: e.target.value } : undefined })} className={field} />}
+              {!priceOnly && <select aria-label={t("vSponsored")} value={v?.sponsored === undefined ? "" : v.sponsored ? "yes" : "no"} onChange={(e) => patch(f.id, l.id, { sponsored: e.target.value === "" ? undefined : e.target.value === "yes" })} className={field}>
                 <option value="">{t("vSponsoredSame")}</option>
                 <option value="yes">{t("vSponsoredYes")}</option>
                 <option value="no">{t("vSponsoredNo")}</option>
-              </select>
+              </select>}
             </div>
           );
         }),

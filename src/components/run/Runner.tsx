@@ -3,7 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { planSteps, resolveShop } from "@/lib/study/engine";
+import type { AvatarChoice } from "@/components/env3d/village";
+import { planSteps, resolveShop, resolveVillage } from "@/lib/study/engine";
 import { attempts, returnUrl, runApi, type RunState } from "@/lib/study/runApi";
 import type { Answer, Block, Lang, Session, Study, StudyEvent } from "@/lib/study/types";
 import { tx } from "@/lib/study/util";
@@ -11,12 +12,13 @@ import { useMediaUrl } from "@/lib/study/useMedia";
 import { Card, PrimaryButton } from "./parts";
 import { QuestionsPage } from "./Questions";
 import { ShopView } from "./ShopView";
+import { VillageStep } from "./VillageStep";
 
 /** Logs one event into the session (kept in memory; saved with the session). */
 export type Log = (type: string, data?: StudyEvent["data"]) => void;
 
 /** Screens shown instead of the study. */
-type Stop = "loading" | "notFound" | "notPublished" | "closed" | "repeat" | "offline" | null;
+type Stop = "loading" | "notFound" | "notPublished" | "closed" | "repeat" | "offline" | "signIn" | null;
 
 /**
  * The participant experience, one block at a time, light and calm. The study comes from the
@@ -47,7 +49,8 @@ export function Runner({ id }: { id: string }) {
     (async () => {
       const loaded = await runApi.load(id, test);
       if (!live) return;
-      if (!loaded.ok) return setStop(loaded.error === "offline" ? "offline" : "notFound");
+      // A preview shows the owner's draft, so it needs the owner to be signed in.
+      if (!loaded.ok) return setStop(loaded.error === "offline" ? "offline" : loaded.error === "signIn" ? "signIn" : "notFound");
       const s = loaded.body.study;
       setStudy(s);
       const saved = attempts.read(id, test);
@@ -236,6 +239,28 @@ export function Runner({ id }: { id: string }) {
       </Frame>
     );
 
+  if (block.type === "village" && study.village) {
+    const village = resolveVillage(study.village, session.assignment);
+    return (
+      <div data-light style={{ ["--accent" as string]: accent }} className="min-h-dvh bg-[#F7F6F2] text-[#16181B]">
+        {test && <TestBar />}
+        <VillageStep
+          village={village}
+          lang={lang}
+          figure={figureFor(village, session.answers)}
+          title={tx(block.title, lang)}
+          body={tx(block.body, lang)}
+          log={log}
+          onDone={(basket) => {
+            const s = sessionRef.current!;
+            sessionRef.current = { ...s, basket };
+            next();
+          }}
+        />
+      </div>
+    );
+  }
+
   if (block.type === "shop" && study.shop)
     return (
       <div data-light style={{ ["--accent" as string]: study.shop.accent || accent }} className="min-h-dvh bg-white text-[#16181B]">
@@ -275,6 +300,19 @@ export function Runner({ id }: { id: string }) {
       )}
     </Frame>
   );
+}
+
+/**
+ * The participant's figure in the village: the light circle, or, when the researcher linked it
+ * to a gender question, a woman or man figure for those answers and the circle for any other.
+ */
+function figureFor(village: NonNullable<Study["village"]>, answers: Session["answers"]): AvatarChoice {
+  const f = village.figure;
+  if (f.mode !== "linked" || !f.variable) return "presence";
+  const a = String(answers[f.variable] ?? "");
+  if (a && a === f.woman) return "Female_Adult_01";
+  if (a && a === f.man) return "Male_Adult_01";
+  return "presence";
 }
 
 /** Sends a panel participant back, with a short pause so they can read the page first. */

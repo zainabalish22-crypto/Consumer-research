@@ -1,99 +1,137 @@
-# Asdaa Lab: portal overview
+# Asdaa Lab (أصداء لاب): portal overview
 
-Asdaa Lab (أصداء لاب) is a free, bilingual (Arabic and English) research platform for media, communication and social science researchers, many of them postgraduate students. A researcher can build a study from several tools and share one link with participants.
+Asdaa Lab is a free, bilingual (Arabic and English) research platform for media, communication and social science researchers, many of them postgraduate students. It brings five tools together in one place: a 3D shopping village, an e-commerce simulator, forms, sentiment analysis and social network analysis. A researcher can use each tool on its own or combine them in a study shared with participants through one link.
 
-**Status (November 2026):** the items marked *Working* run in the prototype. Items marked *In development* are not finished and should not be presented as available.
+- **Website:** https://www.asdaalab.com (English at `/en`, Arabic at `/ar`)
+- **Status:** December 2026. Each section is marked **Live**, **Built, being finalised** (works on the development copy, not yet published) or **Planned**.
 
 ## Principles
 
-- **Free for researchers.** No tiers and no paywalls.
-- **Bilingual.** Arabic and English, with right-to-left layout for Arabic.
-- **Data stays under the researcher's control.** Analysis runs on the researcher's own device. No data is collected from social media platforms.
-- **Measures behaviour, not just opinions.** Studies record what participants do, not only what they say.
+- **Free for researchers.** No tiers, no paywalls, no institutional licence.
+- **Bilingual.** Arabic and English throughout, with right-to-left layout for Arabic.
+- **Behaviour, not just opinions.** Studies record what participants do (where they walk, what they look at, what they buy), not only what they say.
+- **Researchers keep control of their data.** Participant data is never used for advertising. Analysis files are processed on the researcher's own device.
+- **AI is optional.** The research assistant helps; it never changes a study on its own.
 
-## Home
+## Accounts · Live
 
-The homepage presents the five tools and links to each. It is available in both languages at `/en` and `/ar`.
+- Researchers create an account with email and password (stored only as secure hashes) and sign in.
+- The studio and the analysis tools' working steps require sign-in. The homepage, the About page and the tool pages are open to everyone.
+- The account page shows the researcher's details and can **permanently delete the account** with all its studies, responses and uploaded files, after the researcher types their email to confirm.
+- Accounts are stored in a database in Frankfurt (Neon, free plan).
+- **Planned:** password reset and email confirmation, once the platform's email (hello@asdaalab.com) is set up.
 
-## Tool 1: Shopping village (3D) · *Working*
+## The studio · Live
 
-A walkable 3D street that participants move through with a tap, a drag or the arrow keys.
+The researcher's workspace for building and running studies.
 
-- **Eleven scenes** to choose from: garden village, futuristic district, shopping mall, strip mall, souq, food court, supermarket aisle, waterfront, airport duty-free, night market and luxury boulevard.
-- **The researcher sets the stores and products.** The place changes between scenes, but the stores, offers and recorded events stay the same, so results compare across scenes.
-- **Participants enter stores** by tapping them. Inside, they add products to a bag, and every action is recorded.
-- **Avatars are assigned automatically** from the participant's own answer. A participant who prefers not to say is shown as a neutral circle of light, with no body or gender.
-- **Recorded:** approaching and entering stores, dwell time, product views, bag changes and purchases.
+- **Studies are saved to the account** and can be opened from any device. Studies made in a browser before accounts existed are offered once for import.
+- **One study, one link:** a study is an ordered set of steps (welcome, consent, questions, media, instructions, e-commerce simulator, 3D village, end page).
+- **Images and videos** are uploaded to the platform's media storage (images up to 5 MB, videos up to 50 MB) or added as a link. Long videos are better as links (e.g. YouTube) to stay within the free media allowance.
+- **Publishing** locks version 1. Later edits become version 2 only when the researcher publishes them; each response records the version it answered.
+- **Run settings** apply immediately, without republishing:
+  - who may take part more than once (allowed, once per device, once per panel ID, or both);
+  - the panel ID name in the link (e.g. `PROLIFIC_PID`);
+  - return links for panels (completed, screened out, declined consent), with the participant's ID filled in;
+  - a closing date, and Close / Reopen by hand.
+- **Preview** any study as a participant; test sessions are labelled and kept apart from real data.
 
-## Tool 2: E-commerce simulator · *Working*
+## Participants · Live
 
-A realistic online shop for studying shopping behaviour.
+- Participants open the link on any device. **No account is needed.** The link can carry an ID from a panel such as Prolific.
+- The link's language (`/en/...` or `/ar/...`) decides the study language.
+- If a participant closes the page, opening the link again in the same browser continues where they stopped.
+- Unfinished attempts are kept and marked; the researcher decides whether to use them.
+- Declining consent, failing a screening question, or a full quota ends the study politely and sends panel participants back with the right return link.
 
-- **Layout:** a marketplace (many brands together) or a single-brand store. The researcher chooses.
-- **Shopping:** search, filters, sorting, product pages with photos, prices, original prices, offers and reviews.
-- **Advertising:** banners and sponsored products, placed where the researcher chooses.
-- **Checkout is simulated.** No real payment is taken and no order is placed.
-- **Variables the researcher can change between groups:** prices and offers, ads and sponsored items, ratings and reviews, and product order.
-- **Recorded:** searches, filter use, product views, basket changes, checkout, ad impressions and scroll depth.
+## Experimental engine · Live
 
-## Tool 3: Forms · *Working*
+For experiments with several conditions.
 
-A form builder in the style of Google Forms and SharePoint Forms, with Asdaa Lab's own design.
+- **Design tab:** factors and their levels.
+  - *Between subjects:* each participant gets one level (e.g. Disclosure: no label / AI label).
+  - *Within subjects:* each participant sees every level (e.g. Brand A, B and C), in a **Latin-square order** so each level appears equally often in each position.
+- **Balanced assignment:** each new participant is placed in the condition with the fewest completed responses (counting people who started in the last 30 minutes), so groups stay even even when people drop out.
+- **Quotas** on screening answers (e.g. 50% women). When a group is full, new people in it see that the study is full.
+- **What can change per condition:**
+  - which steps are shown (e.g. a disclosure page only for the label group);
+  - the wording, image or video of any question or text item;
+  - shop and village prices, offers, adverts and sponsored placements;
+  - order (shuffled questions, shuffled sections).
+- **Repeated sections:** a section can repeat once per level of a within-subjects factor; `{brand}` in its text shows the level being asked about, and answers are saved per level (`trust_A`, `trust_B`…).
+- **Preview as** any condition before publishing.
 
-- **Questions:** short and long text, single choice, multiple choice, dropdown, scales (Likert and semantic differential), sliders, matrices, ranking, numbers, dates and picture choice.
-- **Layout:** one long page for participants. Each form is in one language.
-- **Skip logic:** a question appears only when an earlier answer calls for it. A screening rule can end the study politely.
-- **Media:** images and video on any question or option. Participants can tap an image to enlarge it.
-- **Attention checks:** a question can have a correct answer, and wrong answers are flagged in the export.
-- **Theme:** a colour and a header image.
+## Tool 1: 3D shopping village
 
-## The studio: one study, one link · *Working*
+**Scenes · Live** (as a walk-through demo): eleven realistic places: garden village, futuristic district, shopping mall, strip mall, souq, food court, supermarket aisle, waterfront, airport duty-free, night market and luxury boulevard.
 
-A researcher creates a study from any mix of forms, the village and the shop, in any order. Participants receive one link. The studio keeps a list of studies and their status (draft or published).
+**As a study step · Built, being finalised**
 
-## Responses and exports · *Working*
+- The researcher picks **one scene** and sets up **up to five stores**: name, facade, colours, logo, a **window advert** (image or short muted video), an offer, and products with photos and prices. Empty store places appear as closed shops.
+- Offers, window adverts and prices can differ **per condition**.
+- Participants walk by dragging, tapping the floor, or the arrow keys; walking up to a store shows a card to go in; inside, a product screen shows prices and offers.
+- **How the step ends** (researcher's choice): one purchase, a basket and checkout, or a "Done" button after a minimum time.
+- **Participant's figure** (researcher's choice): always a light circle on the ground (no body or gender), or linked to an earlier gender question (woman → female figure, man → male figure, any other answer → the light circle).
+- **Recorded:** entering the village, walking up to and away from each store (with time near it), going in and out (with time inside), product views, bag changes, purchases and checkout.
+- **Data columns per store:** walked up to it, went in, seconds inside, seconds near the entrance, items bought; plus the store and product bought, and the figure shown.
 
-- **Summary charts** for each question, updating as responses arrive.
-- **Individual responses**, one participant at a time.
-- **Table view** of all participants.
-- **Downloads:** a participant-level CSV, an event log CSV, a codebook CSV, and SPSS syntax that applies labels to the data. Arabic text is kept intact.
+## Tool 2: E-commerce simulator · Live
 
-## Tool 4: Sentiment analysis · *Working (upload and results); export in development*
+A realistic online shop: search, filters, sorting, product pages with photos, prices, original prices, offers, ratings and reviews; banners and sponsored products; and a simulated checkout (no payment is taken). Prices, offers and sponsored placements can differ per condition. Searches, clicks, product views, basket changes and checkout are recorded.
 
-Compares sentiment labels the researcher has already assigned. **The tool does not classify text itself.**
+## Tool 3: Forms · Live
 
-- **Upload** a CSV with the texts and a label column. Labels can be words (positive, negative, neutral in Arabic or English) or numbers from −1 to 1.
-- **Checks:** detects the file encoding (so Arabic from Excel displays correctly) and the separator. Damaged rows are reported, not silently dropped.
-- **Unrecognised labels** are listed for the researcher to map or leave out.
-- **Anonymise accounts** by replacing names with codes such as A001. The key file is downloaded to the researcher's device.
-- **Results:** the distribution of labels and the average sentiment, from −1 to +1. Groups (for example by category, language or dialect) are compared with a chi-square test and Cramér's V, with a warning when groups are too small or the test is unreliable. Change over time is shown when dates are present.
-- **Method note:** the results explain how each figure was calculated.
-- **In development:** coder agreement (Krippendorff's alpha), the list of disagreements to resolve, and the export step.
+A form builder in the spirit of Google Forms, with Asdaa Lab's own design.
 
-## Tool 5: Social network analysis · *In development*
+- **Thirteen question types:** short and long text, single and multiple choice, dropdown, Likert, semantic differential, slider, matrix, ranking, number, date and picture choice; plus text, image and video items.
+- **Skip logic**, **screening** questions that end the study politely, **attention checks** that flag wrong answers, and images or video on any question or option.
+- **Theme:** an accent colour and a cover image (صورة الغلاف) above the form title.
+- One long page for participants; each form is in one language.
 
-Planned features, not yet built:
+## Responses and data · Live
 
-- Upload an edge list, or a table of posts from which the network is built.
-- Centrality measures for each account, network measures, and communities found by the Louvain method.
-- An interactive network graph, with export to PNG, SVG, CSV, GEXF and GraphML.
-- A plain-language report with the method and the usual cautions.
+- **Responses tab:** summary charts per question, individual responses, and a table of everything; counts of completed, unfinished, screened-out and declined participants.
+- **Downloads:**
+  - a participant-level CSV (one row per participant, with condition and order columns);
+  - an event log CSV;
+  - a bilingual codebook (Arabic and English);
+  - SPSS syntax that applies the labels.
+  Arabic text is kept intact.
+- The researcher can include or leave out unfinished and test responses, and **delete one response or all responses** permanently.
 
-## Accounts · *Working locally*
+## Tool 4: Sentiment analysis · Live
 
-- Researchers sign in with email and password. Passwords are stored only as secure hashes.
-- The analysis tools' upload, results and export steps require sign-in. The homepage, the "about" pages and the studio remain open.
-- Password reset by email is not yet available.
+Summarises and compares sentiment labels the researcher has already assigned. **It does not classify text automatically.**
 
-## Privacy
+- **Upload** a CSV of texts with a label column (words in Arabic or English, or numbers from −1 to 1). Arabic encodings from Excel and the separator are detected automatically; damaged rows are reported, not silently dropped. Unrecognised labels are listed for the researcher to decide.
+- **Anonymise accounts** by replacing names with codes; the key file stays on the researcher's device.
+- **Results:** the distribution and net sentiment; comparisons between groups (account, category, language, dialect) with a chi-square test and Cramér's V, with warnings for small groups; change over time.
+- **Two coders:** percent agreement and Krippendorff's alpha, and a list of disagreements where the researcher chooses the final label.
+- **Export:** the final data, a summary with the tests, and a plain-language method note for a methods chapter.
+- Files are analysed on the researcher's device and never uploaded.
+- **Planned:** sending a study's open-ended answers straight to the tool with a coding screen; reading Excel files; automatic classification later, only after testing against human-coded samples.
 
-- Uploaded files are analysed on the researcher's device. They are not sent to a server.
-- Files are not kept after the page is closed, unless the researcher chooses to save them.
-- Guidance on anonymising accounts is shown before every upload.
-- The platform does not collect data from social media platforms. Researchers are responsible for how they obtained their data and for following the platform's terms and their institution's ethics rules.
+## Tool 5: Social network analysis · Partly built
 
-## Not yet available
+- **Live:** upload an edge list (CSV, TSV, GEXF or GraphML), with import presets, a choice of directed or undirected ties, and data checks (blank ends, self-loops, repeated ties merged with their weights added, non-numeric weights).
+- **Planned:** a measures table (degree, betweenness, closeness, PageRank; density, clustering, components), communities by the Louvain method, an interactive graph with PNG and SVG download, building a network from a table of posts (mentions, replies, hashtags), and Excel files.
 
-- Automatic sentiment classification (planned for a later version, with stated accuracy for English and Gulf Arabic).
-- Saving studies and responses to a shared database (the database is being connected).
-- Walkable 3D interiors for shops (planned as an option beside the product screen).
+## Research assistant · Built (needs activation)
+
+A panel in the studio and tools pages. It reads only the wording and structure of the study that is open (never participants' answers) and helps turn an idea into a study outline, check question wording, suggest attention and manipulation checks, translate between Arabic and English, and find things on the platform. It does not invent references or claim scales are validated, and it never changes a study itself. It runs on Anthropic's Claude and needs the platform's API key (30 questions per researcher per day); researchers can add their own key instead.
+
+## Privacy and data protection
+
+- Participant data is stored in the researcher's account, visible only to them, and never used for advertising.
+- Analysis files (sentiment, network) are processed on the researcher's device and not uploaded.
+- The platform does not collect data from social media platforms; researchers are responsible for how they obtained their data and for their ethics approvals.
+- The assistant never reads participants' answers.
+- Researchers can delete responses, studies, or their whole account at any time.
+
+## Still to come
+
+1. Finish and publish the 3D village as a study step.
+2. Network analysis measures, communities, graph and posts-to-network; Excel files for both analysis tools.
+3. Sentiment analysis of a study's open-ended answers, with a coding screen.
+4. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
+5. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.

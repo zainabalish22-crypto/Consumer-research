@@ -309,7 +309,7 @@ export function EnvironmentPrototype({ scene }: { scene: SceneDef }) {
  * Up/down walks, left/right turns. Buttons and cards sit above this layer and stay tappable.
  * When idle, a faint joystick in the corner shows where to start. Arrow keys do the same.
  */
-function TouchControl({ input, onTap }: { input: React.RefObject<MoveInput>; onTap: (x: number, y: number) => void }) {
+export function TouchControl({ input, onTap }: { input: React.RefObject<MoveInput>; onTap: (x: number, y: number) => void }) {
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const downAt = useRef({ x: 0, y: 0, t: 0, far: false });

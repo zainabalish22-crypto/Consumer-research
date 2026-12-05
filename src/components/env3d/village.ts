@@ -15,6 +15,8 @@ export type VillageStore = {
   interiorPhoto: string;
   offer?: string;
   products: { id: string; name: string; price: number; was?: number; photo: string }[];
+  /** A closed unit (an empty store place): drawn shut, and cannot be entered. */
+  closed?: boolean;
 };
 
 const P = "/proto/photos";

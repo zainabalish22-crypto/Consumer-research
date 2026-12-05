@@ -12,9 +12,10 @@ import { DesignPanel } from "./DesignPanel";
 import { ResponsesPanel } from "./ResponsesPanel";
 import { FormEditor } from "./FormEditor";
 import { ShopEditor } from "./ShopEditor";
+import { VillageEditor } from "./VillageEditor";
 import { Button, Icon, MediaInput, Select, TextInput, inputCls } from "./ui";
 
-type Tab = "flow" | "design" | "shop" | "settings" | "data";
+type Tab = "flow" | "design" | "shop" | "village" | "settings" | "data";
 
 /** Loads one study from the account and saves every change shortly after it is made. */
 function useStudy(id: string) {
@@ -105,7 +106,8 @@ export function StudyEditor({ id }: { id: string }) {
     );
 
   const hasShop = study.blocks.some((b) => b.type === "shop");
-  const tabs: Tab[] = hasShop ? ["flow", "design", "shop", "data", "settings"] : ["flow", "design", "data", "settings"];
+  const hasVillage = study.blocks.some((b) => b.type === "village") && !!study.village;
+  const tabs: Tab[] = ["flow", "design", ...(hasShop ? (["shop"] as const) : []), ...(hasVillage ? (["village"] as const) : []), "data", "settings"];
   // Preview as a particular condition (one entry per combination of between-subjects levels).
   const combos = cells(study.design).filter((c) => Object.keys(c).length > 0);
   const comboLabel = (c: Record<string, string>) =>
@@ -219,9 +221,10 @@ export function StudyEditor({ id }: { id: string }) {
       </div>
 
       <div role="tabpanel">
-        {tab === "flow" && <FormEditor study={study} update={update} openShop={() => setTab("shop")} />}
+        {tab === "flow" && <FormEditor study={study} update={update} openShop={() => setTab("shop")} openVillage={() => setTab("village")} />}
         {tab === "design" && <DesignPanel study={study} update={update} />}
         {tab === "shop" && hasShop && study.shop && <ShopEditor study={study} update={update} />}
+        {tab === "village" && hasVillage && <VillageEditor study={study} update={update} />}
         {tab === "settings" && <Settings study={study} update={update} />}
         {tab === "data" && <ResponsesPanel study={study} />}
       </div>

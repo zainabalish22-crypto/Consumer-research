@@ -1,4 +1,4 @@
-import type { Assignment, Block, Design, Factor, L10n, Question, Shop, Study } from "./types";
+import type { Assignment, Block, Design, Factor, L10n, Question, Shop, Study, Village } from "./types";
 import { shuffle } from "./util";
 
 /**
@@ -169,6 +169,27 @@ export function resolveShop(shop: Shop, a: Assignment | undefined): Shop {
       const v = p.variants?.find((x) => a.between[x.when.factor] === x.when.level);
       if (!v) return p;
       return { ...p, price: v.price ?? p.price, was: v.was ?? p.was, offer: v.offer && Object.values(v.offer).some(Boolean) ? v.offer : p.offer, sponsored: v.sponsored ?? p.sponsored };
+    }),
+  };
+}
+
+/** The village as this participant sees it: each store's offer and window advert, and product prices, for their condition. */
+export function resolveVillage(village: Village, a: Assignment | undefined): Village {
+  if (!a) return village;
+  const hit = <T extends { when: { factor: string; level: string } }>(vs?: T[]) => vs?.find((x) => a.between[x.when.factor] === x.when.level);
+  return {
+    ...village,
+    stores: village.stores.map((st) => {
+      const v = hit(st.variants);
+      return {
+        ...st,
+        offer: v?.offer && Object.values(v.offer).some(Boolean) ? v.offer : st.offer,
+        windowAd: v?.windowAd ?? st.windowAd,
+        products: st.products.map((p) => {
+          const pv = hit(p.variants);
+          return pv ? { ...p, price: pv.price ?? p.price, was: pv.was ?? p.was } : p;
+        }),
+      };
     }),
   };
 }

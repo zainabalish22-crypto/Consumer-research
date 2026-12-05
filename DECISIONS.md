@@ -2,6 +2,17 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-05 · Phase 3: the 3D village as a study step
+
+Owner's choices: one scene per study; up to five stores, empty places shown as closed shops; the researcher picks per study between a light circle for everyone and a figure linked to a gender question (other answers get the circle); window adverts may be images or short videos; full store setup; a product screen on entering; the step ends by one purchase, basket and checkout, or a Done button after a minimum time.
+
+- **Model:** `VillageBlock` step and `Study.village` (scene, currency, stores with facade, colours, logo, window advert, offer, products, per-condition offer/advert/prices; end rule; figure rule). Starter village: food court with three coffee stores.
+- **Studio:** toolbar button "Add 3D shopping village", "Edit the village" on the step, and a Village tab.
+- **Participant:** `VillageStep` reuses the scenes' walking and tapping; stores are converted to what the 3D sets draw, padded to two products for sets that show two per counter (pads are never listed or sold); closed units cannot be entered. Window adverts that are videos play muted and loop (`useVideoTexture`).
+- **Data:** events `village_enter`, `approach_store`, `leave_store_area` (ms), `tap_store`, `enter_store`, `leave_store` (ms), `product_view`, `add_to_bag`, `remove_from_bag`, `purchase`, `checkout`, `finish`; columns `v<n>_approached`, `_entered`, `_inside_s`, `_near_s`, `_items`, `v_purchase_store`, `v_purchase_product`, `v_figure`, named in the codebook.
+- **Also:** a preview opened while signed out now says to sign in instead of "not available".
+- **Checked:** adding a village to a form, the Village tab, preview into the food court, walking up to a store, the store screen with offer and old prices, a one-purchase ending recorded with basket, events and completed status. Fixed on the way: the food-court counters crashed when a store had fewer than two products.
+
 ## 2026-11-27 · Phase 2: experimental engine
 
 Owner's choices: factors and levels; steps shown per condition plus wording/media variants per item; within-subjects designs with Latin-square order; balancing on completed responses plus attempts started in the last 30 minutes; quotas on screening answers, with "study is full" and the screened-out return link. Built:

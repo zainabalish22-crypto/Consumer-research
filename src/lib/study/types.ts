@@ -85,9 +85,11 @@ export type QuestionsBlock = Base & {
 };
 export type MediaBlock = Base & { type: "media"; title: L10n; body: L10n; items: MediaRef[]; minSeconds?: number };
 export type ShopBlock = Base & { type: "shop"; title: L10n; body: L10n };
+/** The 3D shopping village; its stores and rules are in Study.village. The title and body are shown before entering. */
+export type VillageBlock = Base & { type: "village"; title: L10n; body: L10n };
 export type EndBlock = Base & { type: "end"; title: L10n; body: L10n; code?: string; redirect?: string };
 
-export type Block = WelcomeBlock | ConsentBlock | InstructionsBlock | QuestionsBlock | MediaBlock | ShopBlock | EndBlock;
+export type Block = WelcomeBlock | ConsentBlock | InstructionsBlock | QuestionsBlock | MediaBlock | ShopBlock | VillageBlock | EndBlock;
 export type BlockType = Block["type"];
 
 /* ------------------------------------------------------------ e-commerce simulator */
@@ -148,6 +150,8 @@ export type Study = {
   settings?: StudySettings;
   /** The experiment: factors, levels and quotas. Absent for a study without conditions. */
   design?: Design;
+  /** The 3D shopping village, when the study has a village step. */
+  village?: Village;
   createdAt: string;
   updatedAt: string;
 };
@@ -232,3 +236,43 @@ export type ProductVariant = { when: When; price?: number; was?: number; offer?:
  * and an order of levels per within-subjects factor (factor id → level ids).
  */
 export type Assignment = { between: Record<string, string>; orders: Record<string, string[]> };
+
+/* ------------------------------------------------------------ 3D shopping village */
+
+export type VillageProduct = { id: string; name: L10n; price: number; was?: number; photo?: MediaRef; variants?: ProductVariant[] };
+
+/** A store's offer or window advert for some conditions. */
+export type StoreVariant = { when: When; offer?: L10n; windowAd?: MediaRef };
+
+/** One of up to five stores along the scene's street. */
+export type VillageStore = {
+  id: string;
+  name: L10n;
+  /** Facade material. */
+  wall: "white_stucco" | "beige_wall_001" | "dark_brick_wall";
+  awning: string;
+  signBg: string;
+  signFg: string;
+  /** Logo or storefront photo, shown on the card when the participant walks up. */
+  logo?: MediaRef;
+  /** The advert in the window: an image, or a short muted looping video. */
+  windowAd?: MediaRef;
+  offer?: L10n;
+  products: VillageProduct[];
+  variants?: StoreVariant[];
+};
+
+/**
+ * The village: one scene per study, up to five stores (empty places appear as closed shops),
+ * what ends the step, and how the participant's figure is chosen.
+ */
+export type Village = {
+  scene: string;
+  currency: string;
+  stores: VillageStore[];
+  /** One purchase ends the step; or a basket and checkout; or a Done button after minSeconds. */
+  end: "purchase" | "checkout" | "done";
+  minSeconds?: number;
+  /** Always the light circle on the ground, or a figure linked to an earlier gender question. */
+  figure: { mode: "circle" | "linked"; variable?: string; woman?: string; man?: string };
+};

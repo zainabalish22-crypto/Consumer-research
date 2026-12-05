@@ -1,7 +1,7 @@
 "use client";
 
 /** Shared building blocks for the scene sets: textures, signs, photos, models, lights, water. */
-import { useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF, useTexture, useVideoTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -64,7 +64,28 @@ export function Sign({ text, bg, fg, size, position, font, glow = 0, px = [1024,
 }
 
 /** A researcher photo on a plane; `glow` lifts it like a lit window or a screen. */
-export function Photo({ src, size, position, rotation, glow = 0.25, rough = 0.9 }: { src: string; size: [number, number]; position: [number, number, number]; rotation?: [number, number, number]; glow?: number; rough?: number }) {
+type PhotoProps = { src: string; size: [number, number]; position: [number, number, number]; rotation?: [number, number, number]; glow?: number; rough?: number };
+
+/** A video's address (window adverts may be short videos). */
+export const isVideoSrc = (src: string) => /\.(mp4|webm|mov)(\?|#|$)/i.test(src);
+
+/** A photo, or a short video that plays muted and loops, in a window or on a sign. */
+export function Photo(props: PhotoProps) {
+  return isVideoSrc(props.src) ? <VideoPlane {...props} /> : <ImagePlane {...props} />;
+}
+
+function VideoPlane({ src, size, position, rotation, glow = 0.25, rough = 0.9 }: PhotoProps) {
+  const t = useVideoTexture(src, { muted: true, loop: true, start: true, playsInline: true, crossOrigin: "anonymous" });
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (
+    <mesh position={position} rotation={rotation}>
+      <planeGeometry args={size} />
+      <meshStandardMaterial map={t} emissive="#ffffff" emissiveMap={t} emissiveIntensity={glow} roughness={rough} toneMapped={false} />
+    </mesh>
+  );
+}
+
+function ImagePlane({ src, size, position, rotation, glow = 0.25, rough = 0.9 }: PhotoProps) {
   const t = useTexture(src);
   t.colorSpace = THREE.SRGBColorSpace;
   return (

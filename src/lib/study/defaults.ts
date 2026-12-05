@@ -1,4 +1,4 @@
-import type { Block, BlockType, L10n, Option, Product, Question, QuestionType, Shop, Study } from "./types";
+import type { Block, BlockType, L10n, Option, Product, Question, QuestionType, Shop, Study, Village, VillageStore } from "./types";
 import { uid } from "./util";
 
 const t = (en: string, ar: string): L10n => ({ en, ar });
@@ -62,6 +62,8 @@ export function newBlock(type: BlockType): Block {
       return { id, type, title: t("Questions", "أسئلة"), questions: [] };
     case "media":
       return { id, type, title: t("Please look at the following", "يُرجى مشاهدة ما يلي"), body: {}, items: [], minSeconds: 5 };
+    case "village":
+      return { id, type, title: t("Shopping village", "قرية التسوّق"), body: t("Walk around the village as you would on a real outing. Go into any store you like and choose what you would buy.", "تجوّل في القرية كما تفعل في نزهة حقيقية. ادخل أي متجر تريد واختر ما كنت ستشتريه.") };
     case "shop":
       return { id, type, title: t("Online shop", "المتجر الإلكتروني"), body: t("Shop as you normally would. Choose what you would buy, then check out. No real payment is taken.", "تسوّق كما تفعل عادةً. اختر ما كنت ستشتريه ثم أتمم الطلب. لن يُطلب منك أي دفع حقيقي.") };
     case "end":
@@ -119,4 +121,39 @@ export function newStudy(kind: "form" | "shop", name: string, lang: "en" | "ar" 
 
 /** Thirteen question types, in the order the builder lists them. */
 export const QUESTION_TYPES: QuestionType[] = ["short", "long", "single", "multiple", "dropdown", "likert", "semantic", "slider", "matrix", "ranking", "numeric", "date", "image"];
-export const BLOCK_TYPES: BlockType[] = ["welcome", "consent", "instructions", "questions", "media", "shop", "end"];
+export const BLOCK_TYPES: BlockType[] = ["welcome", "consent", "instructions", "questions", "media", "shop", "village", "end"];
+
+/**
+ * A starter village: the food court with three coffee stores and their own products, ready
+ * for the researcher to replace with their stores, photos and prices.
+ */
+export function starterVillage(): Village {
+  const P = "/proto/photos";
+  const store = (n: number, name: string, wall: VillageStore["wall"], awning: string, signBg: string, signFg: string, offer?: L10n, discount = 0): VillageStore => ({
+    id: uid("vs"),
+    name: t(name, name),
+    wall,
+    awning,
+    signBg,
+    signFg,
+    logo: `${P}/storefront_${n}.jpg`,
+    windowAd: `${P}/interior_${n === 1 ? 3 : 2}.jpg`,
+    offer,
+    products: [
+      { id: uid("vp"), name: t("Iced latte", "لاتيه مثلّج"), price: 2 - discount, was: discount ? 2 : undefined, photo: `${P}/product_1.jpg` },
+      { id: uid("vp"), name: t("Latte", "لاتيه"), price: 1.8 - discount, was: discount ? 1.8 : undefined, photo: `${P}/product_2.jpg` },
+    ],
+  });
+  return {
+    scene: "food-court",
+    currency: "BHD",
+    stores: [
+      store(1, "Mocha Lane", "white_stucco", "#7A3B22", "#1E1A17", "#F3E7D3", t("Buy one, get one free", "اشترِ واحدًا واحصل على الثاني مجانًا")),
+      store(2, "Bean & Co", "dark_brick_wall", "#2F4A3E", "#F2EEE6", "#1D2A24", t("50% off", "خصم 50%"), 0.9),
+      store(3, "Leaf Brew", "beige_wall_001", "#3C4F6B", "#FFFFFF", "#22313F"),
+    ],
+    end: "purchase",
+    minSeconds: 60,
+    figure: { mode: "circle" },
+  };
+}

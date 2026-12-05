@@ -11,7 +11,7 @@ import { QuestionVariants, StepConditions } from "./ConditionControls";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { MediaView } from "@/components/run/Media";
-import { QUESTION_TYPES, newBlock, newQuestion, starterShop } from "@/lib/study/defaults";
+import { QUESTION_TYPES, newBlock, newQuestion, starterShop, starterVillage } from "@/lib/study/defaults";
 import { MEDIA_LIMITS, repo } from "@/lib/study/repo";
 import type { Block, Design, L10n, Lang, MediaRef, Option, Question, QuestionType, Study } from "@/lib/study/types";
 import { uid, variableName } from "@/lib/study/util";
@@ -53,6 +53,7 @@ const I = {
   section: "M4 7h16v4H4zM4 15h16v4H4z",
   consent: "M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5",
   shop: "M3 4h2l2.4 11h10.2L20 7H6.2M9 19.5a.5.5 0 1 0 0 .01M17 19.5a.5.5 0 1 0 0 .01",
+  village: "M3 21h18M4 21V10l4-3 4 3v11M12 21V8l4-3 4 3v13M7 14h2M15 13h2",
   copy: "M8 8h12v12H8zM16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   up: "M6 15l6-6 6 6",
@@ -124,7 +125,7 @@ function Brackets() {
 
 /* ------------------------------------------------------------------ editor */
 
-export function FormEditor({ study, update, openShop }: { study: Study; update: Update; openShop: () => void }) {
+export function FormEditor({ study, update, openShop, openVillage }: { study: Study; update: Update; openShop: () => void; openVillage: () => void }) {
   const t = useTranslations("studio.form");
   const b = useTranslations("studio.blocks");
   const L: Lang = study.languages[0] ?? "en";
@@ -181,6 +182,7 @@ export function FormEditor({ study, update, openShop }: { study: Study; update: 
 
   const hasConsent = study.blocks.some((x) => x.type === "consent");
   const hasShop = study.blocks.some((x) => x.type === "shop");
+  const hasVillage = study.blocks.some((x) => x.type === "village");
   let pageNo = 0;
 
   return (
@@ -284,6 +286,11 @@ export function FormEditor({ study, update, openShop }: { study: Study; update: 
                   )}
                   {active === blk.id && blk.type !== "end" && study.design?.factors.length ? <StepConditions block={blk} design={study.design} L={L} onChange={(p) => patchBlock(blk.id, p)} /> : null}
                   {blk.showFor ? <ConditionBadge block={blk} study={study} L={L} /> : null}
+                  {blk.type === "village" && (
+                    <button type="button" onClick={openVillage} className="min-h-11 self-start rounded-md border border-line-3 px-4 text-sm font-semibold hover:border-photon">
+                      {t("editVillage")}
+                    </button>
+                  )}
                   {blk.type === "shop" && (
                     <button type="button" onClick={openShop} className="min-h-11 self-start rounded-md border border-line-3 px-4 text-sm font-semibold hover:border-photon">
                       {t("editShop")}
@@ -308,6 +315,16 @@ export function FormEditor({ study, update, openShop }: { study: Study; update: 
           <IconBtn label={t("addVideo")} d={I.video} onClick={() => upload.pick("video/mp4,video/webm", (ref) => addItem(() => ({ ...blank("info"), variable: uid("i"), media: ref })))} />
           <IconBtn label={t("addSection")} d={I.section} onClick={() => addBlockBeforeEnd({ ...(newBlock("questions") as QBlock), title: {}, description: {}, questions: [] })} />
           {!hasConsent && <IconBtn label={t("addConsent")} d={I.consent} onClick={() => { const c = oneLang(newBlock("consent")); setBlocks((bs) => [c, ...bs]); setActive(c.id); }} />}
+          {!hasVillage && (
+            <IconBtn
+              label={t("addVillage")}
+              d={I.village}
+              onClick={() => {
+                update((st) => ({ ...st, village: st.village ?? oneLang(starterVillage()) }));
+                addBlockBeforeEnd(oneLang(newBlock("village")));
+              }}
+            />
+          )}
           {!hasShop && (
             <IconBtn
               label={t("addShop")}

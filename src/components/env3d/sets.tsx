@@ -512,7 +512,7 @@ function souqBlockers(scene: SceneDef, placed: Placed[]): Blocker[] {
 
 function FoodCounter({ store, W }: { store: VillageStore; W: number }) {
   const [a, b] = store.products;
-  const menu = useMemo(() => store.products.map((p) => `${p.name}   BHD ${p.price.toFixed(3)}`).join("\n"), [store.products]);
+  const menu = useMemo(() => store.products.filter((p) => p.name).map((p) => `${p.name}   BHD ${p.price.toFixed(3)}`).join("\n"), [store.products]);
   return (
     <>
       <Box size={[W - 0.4, 5, 0.1]} position={[0, 2.5, 0.03]} color="#2a2c30" rough={0.7} />

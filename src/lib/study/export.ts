@@ -25,6 +25,49 @@ function columns(q: Question): { name: string; get: (s: Session) => unknown }[] 
   return [{ name: q.variable, get: a }];
 }
 
+/**
+ * Village columns, derived from the logged events, one set per store (v1 = the first store):
+ * walked up to it, went in, seconds inside, seconds near the entrance, items bought; plus the
+ * store and product of a one-purchase ending.
+ */
+function villageColumns(study: Study): { name: string; label: string; get: (s: Session) => unknown }[] {
+  const v = study.village;
+  if (!v || !study.blocks.some((b) => b.type === "village")) return [];
+  const ofStore = (s: Session, type: string, store: string) => s.events.filter((e) => e.type === type && e.data?.store === store);
+  const secs = (s: Session, type: string, store: string) => Math.round(ofStore(s, type, store).reduce((n, e) => n + Number(e.data?.ms ?? 0), 0) / 100) / 10;
+  const per = v.stores.flatMap((st, i) => {
+    const p = `v${i + 1}`;
+    const name = st.name.en || st.name.ar || p;
+    return [
+      { name: `${p}_approached`, label: `Walked up to ${name} (0/1)`, get: (s: Session) => (ofStore(s, "approach_store", st.id).length ? 1 : 0) },
+      { name: `${p}_entered`, label: `Went into ${name} (0/1)`, get: (s: Session) => (ofStore(s, "enter_store", st.id).length ? 1 : 0) },
+      { name: `${p}_inside_s`, label: `Seconds inside ${name}`, get: (s: Session) => secs(s, "leave_store", st.id) },
+      { name: `${p}_near_s`, label: `Seconds near the entrance of ${name}`, get: (s: Session) => secs(s, "leave_store_area", st.id) },
+      { name: `${p}_items`, label: `Items bought at ${name}`, get: (s: Session) => (s.basket ?? []).filter((b) => b.product.startsWith(`${st.id}/`)).reduce((n, b) => n + b.qty, 0) },
+    ];
+  });
+  const storeNo = (id: unknown) => {
+    const i = v.stores.findIndex((st) => st.id === id);
+    return i < 0 ? "" : i + 1;
+  };
+  const purchase = (s: Session) => s.events.find((e) => e.type === "purchase");
+  return [
+    ...per,
+    { name: "v_purchase_store", label: "Store of the purchase (1 = first store)", get: (s: Session) => storeNo(purchase(s)?.data?.store) },
+    {
+      name: "v_purchase_product",
+      label: "Product bought",
+      get: (s: Session) => {
+        const e = purchase(s);
+        const st = v.stores.find((x) => x.id === e?.data?.store);
+        const p = st?.products.find((x) => x.id === e?.data?.product);
+        return p ? p.name.en || p.name.ar || "" : "";
+      },
+    },
+    { name: "v_figure", label: "Figure in the village", get: (s: Session) => s.events.find((e) => e.type === "village_enter")?.data?.figure ?? "" },
+  ];
+}
+
 /** Participant-level file: one row per session. */
 export function participantsCsv(study: Study, sessions: Session[]) {
   const { header, rows } = participantsTable(study, sessions);
@@ -37,7 +80,8 @@ export function participantsTable(study: Study, sessions: Session[]): { header: 
   const cols = qs.flatMap(columns);
   const paramKeys = [...new Set(sessions.flatMap((s) => Object.keys(s.params)))].sort();
   const conds = conditionColumns(study.design);
-  const header = ["session_id", "study_version", "test", "status", "lang", ...conds.map((c) => c.name), "started_at", "finished_at", "duration_s", ...paramKeys.map((k) => `param_${k}`), ...cols.map((c) => c.name), "attention_failed", "basket_items", "basket_value", "products_viewed", "searches"];
+  const vcols = villageColumns(study);
+  const header = ["session_id", "study_version", "test", "status", "lang", ...conds.map((c) => c.name), "started_at", "finished_at", "duration_s", ...paramKeys.map((k) => `param_${k}`), ...cols.map((c) => c.name), ...vcols.map((c) => c.name), "attention_failed", "basket_items", "basket_value", "products_viewed", "searches"];
   const rows = sessions.map((s) => {
     const dur = s.finishedAt ? Math.round((Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000) : "";
     const basket = s.basket ?? [];
@@ -53,6 +97,7 @@ export function participantsTable(study: Study, sessions: Session[]): { header: 
       dur,
       ...paramKeys.map((k) => s.params[k] ?? ""),
       ...cols.map((c) => c.get(s)),
+      ...vcols.map((c) => c.get(s)),
       s.flags.length ? s.flags.join(" ") : "",
       basket.reduce((n, b) => n + b.qty, 0),
       basket.reduce((n, b) => n + b.qty * b.price, 0).toFixed(3),
@@ -81,7 +126,8 @@ export function codebookCsv(study: Study) {
     const scale = q.scale ? `1=${q.scale.left.en ?? ""} … ${q.scale.points}=${q.scale.right.en ?? ""}` : q.range ? `${q.range.min}–${q.range.max}` : "";
     return columns(q).map((c) => [c.name, q.text.en ?? "", q.text.ar ?? "", q.type, values || scale]);
   });
-  return csv([header, ...condRows, ...rows]);
+  const village = villageColumns(study).map((c) => [c.name, c.label, c.label, "village", ""]);
+  return csv([header, ...condRows, ...rows, ...village]);
 }
 
 /** Export column names for one question. */
