@@ -382,9 +382,20 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
 
 The file is read and analysed in the researcher's browser and is not uploaded; it is gone when the page is closed.
 
-### 13.3 Planned
+### 13.3 From a study's answers: the coding screen
 
-"Analyse sentiment" from a study's open-ended answers with a coding screen for one or two coders; automatic classification later, only after it is tested against human-coded samples per language and dialect.
+On a study's **Responses** tab, **Analyse sentiment** (shown when the study has short- or long-answer questions) opens the coding screen (`/studio/<id>/coding`):
+
+1. **What to code:** tick the questions; choose how many answers the second coder codes: all, or a random 50, 30, 20 or 10%. The draw is fixed per study, so it does not change as responses arrive. Only finished, real responses with some text are coded.
+2. **Second coder:** "Make a private link" gives `/code/<link>`. No account is needed. The second coder sees only the answers drawn for them and their own labels: not the researcher's labels, the conditions or the participant's language. The researcher can copy the link, make a new one (the old one stops working; labels are kept) or turn it off, and sees the second coder's progress.
+3. **Your coding:** one answer at a time with Positive, Neutral and Negative (keys 1, 2, 3; 0 clears; arrows move). A label moves on to the next answer not yet coded. Labels save as they are given, and failed saves are retried.
+4. **See results** opens the sentiment results with both coders' labels: agreement (Krippendorff's alpha), the disagreements where the researcher chooses the final label (saved back to the study), groups by question (several questions), by condition (one question in an experiment) or by language, and the usual exports. Answers the researcher has not coded are left out.
+
+Labels are stored with the study (tables `coding` and `coding_labels`) and are deleted with its responses, the study or the account.
+
+### 13.4 Planned
+
+Automatic classification, only after it is tested against human-coded samples per language and dialect.
 
 ---
 
@@ -503,12 +514,11 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 
 ## 18. Status and roadmap
 
-**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; sentiment analysis and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
+**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; sentiment analysis (including coding a study's open-ended answers with a second coder) and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
 
 **Planned, in order:**
-1. Sentiment analysis of a study's open-ended answers, with a coding screen.
-2. Email from hello@asdaalab.com: password reset, email confirmation, sharing a study with view or edit rights.
-3. The Asdaa Research Agent (award entry).
+1. Email from hello@asdaalab.com: password reset, email confirmation, sharing a study with view or edit rights.
+2. The Asdaa Research Agent (award entry).
 
 **Needed from the owner:** create the hello@asdaalab.com mailbox; add `ANTHROPIC_API_KEY` in Vercel.
 
@@ -541,4 +551,4 @@ Nothing is published or excluded without the researcher's approval.
 6. **Preview as** each condition, then **Publish** (version 1); post the link on Prolific.
 7. **Monitor** the Responses tab: completed and unfinished counts by condition and quota.
 8. **Download** `participants.csv` (with `cond_disclosure`, `order_brand`, `trust_A…C`, `v1_entered…`, `v_purchase_store`), `events.csv`, the codebook and SPSS labels; analyse in SPSS or R.
-9. Optionally, the open-ended comments go to the **sentiment tool** for coding and comparison between conditions (planned link).
+9. Optionally, the open-ended comments go to the **sentiment tool** through the coding screen, for coding and comparison between conditions.

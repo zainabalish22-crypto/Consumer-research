@@ -109,7 +109,8 @@ Summarises and compares sentiment labels the researcher has already assigned. **
 - **Two coders:** percent agreement and Krippendorff's alpha, and a list of disagreements where the researcher chooses the final label.
 - **Export:** one Excel workbook, or separately the final data, a summary with the tests, and a plain-language method note for a methods chapter.
 - Files are analysed on the researcher's device and never uploaded.
-- **Planned:** sending a study's open-ended answers straight to the tool with a coding screen; automatic classification later, only after testing against human-coded samples.
+- **From a study:** "Analyse sentiment" on a study's Responses tab opens a coding screen. The researcher codes each open-ended answer; a second coder codes all or a random share of them through a private link, without an account and without seeing the researcher's labels. Labels save with the study, then the usual results, agreement and exports follow.
+- **Planned:** automatic classification, only after testing against human-coded samples.
 
 ## Tool 5: Social network analysis · Live
 
@@ -134,6 +135,5 @@ A panel in the studio and tools pages. It reads only the wording and structure o
 
 ## Still to come
 
-1. Sentiment analysis of a study's open-ended answers, with a coding screen.
-2. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
-3. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.
+1. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
+2. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.

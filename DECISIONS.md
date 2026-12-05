@@ -2,6 +2,16 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-06 · Phase 5: sentiment from a study's open-ended answers
+
+Owner's choices: positive, neutral and negative labels; the second coder works through a private link; the researcher picks all answers or a random share for the second coder; coding is saved with the study on the server.
+
+- **Units** (`src/lib/coding/units.ts`): one answer to one chosen short- or long-answer question in a finished, real response; id `<session id>:<variable>`, so labels stay attached when questions or responses change. The second coder's share is a fixed draw (FNV-1a of a per-study seed and the unit id), so it stays the same as responses arrive.
+- **Storage:** tables `coding` (setup, link token, link on/off) and `coding_labels` (coder 1 the researcher, 2 the second coder, 0 the final label), both deleted with the study; labels for deleted responses are deleted with them.
+- **Second coder:** `/code/<token>` and `/api/code/<token>`, no account. Returns only the drawn answers and the coder's own labels, without condition or language; saving accepts only drawn answers. A new link replaces the old one; the link can be turned off.
+- **Researcher:** "Analyse sentiment" on the Responses tab → `/studio/<id>/coding`: question choice, share, link, own coding (keys 1/2/3/0 and arrows, saved one request at a time and retried), then "See results", which hands the coded answers to the sentiment tool as a dataset (category = question when several, else condition; language when the study has two). Final labels chosen there are saved back to the study.
+- **Checked** in the browser on a local test study (8 answers, English and Arabic): coding with keys; labels kept after reload; a 50% share; the second coder's Arabic page showing 5 answers and no researcher labels; an undrawn answer refused; a wrong or turned-off link answering 404; results with agreement (α 0.419) and two disagreements; a final label saved to the study; export method note. Production build passes.
+
 ## 2026-12-05 · Phase 4: social network analysis, and Excel for both analysis tools
 
 Owner's choices: all four posts-to-network options; node size chosen by the researcher; exports as Excel, CSV, GEXF and graph images.

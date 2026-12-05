@@ -399,7 +399,8 @@
       "breakdown": "{completed} completed · {unfinished} unfinished · {screened} screened out · {declined} declined",
       "deleteAll": "Delete all responses",
       "confirmDeleteAll": "Permanently delete {n, plural, one {# response} other {# responses}}? This cannot be undone.",
-      "confirmDeleteOne": "Permanently delete this response? This cannot be undone."
+      "confirmDeleteOne": "Permanently delete this response? This cannot be undone.",
+      "analyseSentiment": "Analyse sentiment"
     },
     "form": {
       "formTitle": "Form title",
@@ -925,7 +926,9 @@
       "method2Num": "Every label in this file is a number from -1 to 1, so net sentiment is the average of those numbers. A text counts as positive above 0.05, negative below -0.05, and neutral in between.",
       "method3": "Groups are compared with a chi-square test of independence on the counts of positive, neutral and negative texts. Cramér's V shows how strong the association is: under 0.1 weak, 0.1 to 0.3 moderate, above 0.3 strong.",
       "toExport": "Continue to export",
-      "trendSmall": "Most periods have fewer than {n} texts, so the line moves a lot from one text to the next. Read the overall direction, not single points."
+      "trendSmall": "Most periods have fewer than {n} texts, so the line moves a lot from one text to the next. Read the overall direction, not single points.",
+      "fromStudy": "These answers come from your study and stay stored with it in your account. The figures here are calculated on your device. The note below about uploaded files applies to files you upload yourself.",
+      "backToCoding": "Back to coding"
     },
     "review": {
       "agreementTitle": "Agreement between coders",
@@ -991,7 +994,9 @@
       "goUpload": "Go to upload",
       "btnExcel": "Download the Excel workbook",
       "excelHint": "One file with the final data, the summary and the method note. Or download each part on its own:",
-      "noteSheet": "method note"
+      "noteSheet": "method note",
+      "finalSaved": "Your final labels are saved with the study.",
+      "finalSaveFailed": "Your final labels could not be saved to the study. Check your connection and choose again."
     },
     "netUpload": {
       "drop": "Drop a CSV, Excel, GEXF or GraphML file here, or choose one",
@@ -1335,5 +1340,66 @@
     "deleteFailed": "The account could not be deleted. Try again.",
     "deleteButton": "Delete my account permanently",
     "deleting": "Deleting…"
+  },
+  "coding": {
+    "title": "Code answers",
+    "back": "Back to the study",
+    "intro": "Label each open-ended answer as positive, neutral or negative. You are the first coder. A second coder can label some or all of the same answers through a private link, without seeing your labels. Labels save as you go, so you can stop and come back.",
+    "loading": "Loading…",
+    "loadFailed": "The answers could not be loaded. Check your connection and reload the page.",
+    "notFound": "This study was not found in your account.",
+    "actionFailed": "That did not work. Check your connection and try again.",
+    "setupTitle": "What to code",
+    "noQuestions": "This study has no short-answer or long-answer questions to code.",
+    "questionsLabel": "Questions whose answers you want to code",
+    "shareLabel": "The second coder codes",
+    "shareAll": "All answers",
+    "sharePct": "A random {n}% of answers",
+    "shareHint": "Coding a random share (often 10–20%) is a common way to report agreement. The draw stays the same as new responses arrive.",
+    "counts": "{n, plural, =0 {No answers to code yet} one {# answer to code} other {# answers to code}} from finished responses (test responses are left out). {k, plural, =0 {None} one {# answer} other {# answers}} drawn for the second coder.",
+    "coder2Title": "Second coder",
+    "coder2Hint": "Send this link to the person who will code with you. They don't need an account. They see only the answers drawn for them and their own labels: not your labels, the conditions or anything else in the study. Anyone with the link can code, so share it only with them.",
+    "coder2Progress": "{done} / {total} coded",
+    "makeLink": "Make a private link",
+    "linkLabel": "Private link for the second coder",
+    "copy": "Copy",
+    "copied": "Copied",
+    "newLink": "Make a new link",
+    "confirmNewLink": "The current link will stop working. The second coder's labels are kept. Make a new link?",
+    "linkOff": "Turn the link off",
+    "refresh": "Refresh progress",
+    "coder1Title": "Your coding",
+    "coder1Hint": "Read each answer and choose the feeling it expresses. Choosing a label moves on to the next answer not yet coded.",
+    "progress": "{done} of {total} coded",
+    "answerOf": "Answer {i} of {n}",
+    "noAnswers": "There are no answers to code yet.",
+    "allDone": "Every answer is coded. You can still go back and change a label.",
+    "labelGroup": "Label for this answer",
+    "label": {
+      "positive": "Positive",
+      "neutral": "Neutral",
+      "negative": "Negative"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "nextUncoded": "Next not coded",
+    "keys": "Keys: 1 positive · 2 neutral · 3 negative · 0 clear · arrows to move",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveFailed": "Not saved yet. Trying again…",
+    "resultsTitle": "Results",
+    "resultsHint": "Opens the sentiment results with your labels and the second coder's: agreement (Krippendorff's alpha), the answers you disagreed on, where you choose the final label, and the charts and exports. Answers you haven't coded yet are left out.",
+    "seeResults": "See results",
+    "codeFirst": "Code at least one answer first.",
+    "coderTitle": "Coding answers",
+    "coderIntro": "You have been asked to code answers from this study. Read each answer and choose the feeling it expresses. Your labels save as you go, so you can stop and come back to this link later.",
+    "guide": {
+      "positive": "Positive: approval, satisfaction, praise or a good experience.",
+      "neutral": "Neutral: a fact, question or mixed view with no clear feeling.",
+      "negative": "Negative: complaint, dissatisfaction, criticism or a bad experience."
+    },
+    "linkGoneTitle": "This link isn't active",
+    "linkGone": "The researcher has turned this link off or replaced it. Ask them for the current link.",
+    "otherLanguage": "العربية"
   }
 }

@@ -86,11 +86,15 @@ export async function listSessions(ownerId: string, studyId: string): Promise<Se
 }
 
 export async function deleteSession(ownerId: string, sessionId: string) {
+  // Coding labels for this response go with it.
+  await sql`delete from coding_labels l using studies s where s.id = l.study_id and s.owner_id = ${ownerId} and l.unit like ${sessionId + ":%"}`;
   await sql`delete from sessions_run r using studies s where r.id = ${sessionId} and s.id = r.study_id and s.owner_id = ${ownerId}`;
 }
 
 /** Deletes every response of a study (test responses too when asked). */
 export async function deleteSessions(ownerId: string, studyId: string, includeTest: boolean) {
+  // Only real, finished responses are coded, so their labels go with them.
+  await sql`delete from coding_labels l using studies s where l.study_id = ${studyId} and s.id = l.study_id and s.owner_id = ${ownerId}`;
   await sql`delete from sessions_run r using studies s where r.study_id = ${studyId} and s.id = r.study_id and s.owner_id = ${ownerId} and (${includeTest} or not r.test)`;
 }
 

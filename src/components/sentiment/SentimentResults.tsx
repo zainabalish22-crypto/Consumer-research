@@ -84,6 +84,14 @@ export function SentimentResults() {
         </span>
         {u("disclaimer")}
       </p>
+      {data.study && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line-2 bg-carbon p-4 text-sm leading-relaxed text-dim">
+          <span className="flex-1">{t("fromStudy")}</span>
+          <Link href={`/studio/${data.study.id}/coding`} className="shrink-0 text-ice underline underline-offset-4 hover:text-photon">
+            {t("backToCoding")}
+          </Link>
+        </p>
+      )}
 
       {/* Headline figures */}
       <section className="grid gap-px overflow-hidden rounded-lg border border-line-2 bg-line-2 sm:grid-cols-3" aria-label={t("analysed")}>

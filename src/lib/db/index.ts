@@ -114,6 +114,24 @@ async function migrate(run: Runner) {
       output_tokens bigint not null default 0,
       primary key (user_id, day)
     )`,
+    // Coding a study's open-ended answers: the setup and the second coder's private link.
+    `create table if not exists coding (
+      study_id text primary key references studies(id) on delete cascade,
+      data jsonb not null,
+      link_token text unique,
+      link_active boolean not null default false,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`,
+    // One label per answer and coder: 1 the researcher, 2 the second coder, 0 the final label.
+    `create table if not exists coding_labels (
+      study_id text not null references studies(id) on delete cascade,
+      coder smallint not null,
+      unit text not null,
+      label text not null,
+      at timestamptz not null default now(),
+      primary key (study_id, coder, unit)
+    )`,
   ];
   for (const s of statements) await run(s, []);
 }

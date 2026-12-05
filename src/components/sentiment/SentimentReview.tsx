@@ -6,6 +6,7 @@ import type { DatasetInput, Rec } from "@/lib/sentiment/aggregate";
 import { agreement, readAlpha, type Agreement } from "@/lib/sentiment/agreement";
 import type { Sentiment } from "@/lib/sentiment/normalize";
 import { setDataset, type SentimentDataset } from "@/lib/sentiment/session";
+import { saveFinalLabels } from "@/lib/coding/client";
 
 const panel = "flex flex-col gap-4 rounded-lg border border-line-2 bg-carbon p-6";
 const h2 = "font-display text-xl";
@@ -57,6 +58,7 @@ export function DisagreementList({ data, records, onChange }: { data: SentimentD
   const t = useTranslations("tools.review");
   const u = useTranslations("tools.upload");
   const [shown, setShown] = useState(PAGE);
+  const [saveFailed, setSaveFailed] = useState(false);
   const resolved = useMemo(() => new Map(data.resolved), [data.resolved]);
   const disputed = useMemo(() => records.filter((r) => r.label2 !== null && r.label2 !== r.primary), [records]);
   if (disputed.length === 0) return null;
@@ -67,6 +69,8 @@ export function DisagreementList({ data, records, onChange }: { data: SentimentD
     const updated = { ...data, resolved: [...next] };
     setDataset(updated);
     onChange(updated);
+    // Answers coded in a study keep the final labels with the study.
+    if (updated.study) saveFinalLabels(updated).catch(() => setSaveFailed(true));
   };
   const decided = disputed.filter((r) => resolved.has(r.row)).length;
   return (
@@ -81,6 +85,12 @@ export function DisagreementList({ data, records, onChange }: { data: SentimentD
       </div>
       <p className="text-sm leading-relaxed text-dim">{t("disagreeHint")}</p>
       <p className="text-sm text-mist">{t("disagreeCount", { n: disputed.length })}</p>
+      {data.study && <p className="text-xs text-faint">{t("finalSaved")}</p>}
+      {saveFailed && (
+        <p role="alert" className="text-sm text-danger">
+          {t("finalSaveFailed")}
+        </p>
+      )}
       <ul className="flex flex-col gap-3">
         {disputed.slice(0, shown).map((r) => (
           <li key={r.row} className="grid gap-3 rounded-md border border-line-2 bg-void p-4 lg:grid-cols-[minmax(0,1fr)_auto]">

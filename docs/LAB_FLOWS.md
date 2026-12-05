@@ -38,6 +38,7 @@ Marketplace or single-brand layout; checkout ends the task; prices, offers, ads,
 - **Network (first working version):** measures table, Louvain communities, interactive graph (PNG/SVG), and posts-to-network. Excel files read in the browser.
   - Phase 4 answers (owner, 2026-12-05): posts can become **all four** networks (mentions; replies/reposts; shared hashtags; accounts and hashtags), one chosen at a time. Node size: **the researcher picks** (degree, betweenness, closeness, PageRank; degree first); colour is the community. Export: **Excel workbook, CSV files, Gephi (GEXF) file and graph image** (PNG/SVG), plus the method note.
 - **Sentiment:** done. Add: Excel files; and from a study's Responses, "Analyse sentiment" opens open-ended answers in a **coding screen** (first and second coder), then the usual results.
+  - Phase 5 answers (owner, 2026-12-06): labels stay **positive / neutral / negative**. The second coder gets a **private coding link** (no account; can't see Coder 1's labels; the researcher can turn it off). The second coder codes **all answers or a random share the researcher sets**. Coding **saves with the study on the server** as coders go. Working defaults: the researcher is Coder 1; they pick one or more short/long-answer questions; complete responses only; the researcher settles disagreements in the existing review screen, then the usual results and exports.
 
 ## Research assistant
 

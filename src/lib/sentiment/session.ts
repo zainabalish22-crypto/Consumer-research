@@ -29,6 +29,8 @@ export type SentimentDataset = {
   /** Excel files: the sheet in use, and all sheets so the researcher can switch. */
   sheet?: string;
   sheets?: SheetOut[];
+  /** Answers coded in a study: final labels for disagreements are saved back to it. */
+  study?: { id: string };
 };
 
 let current: SentimentDataset | null = null;

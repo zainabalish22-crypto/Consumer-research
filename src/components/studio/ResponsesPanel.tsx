@@ -6,6 +6,7 @@
  */
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "@/i18n/navigation";
 import { codebookCsv, download, eventsCsv, participantsCsv, participantsTable, questionsOf } from "@/lib/study/export";
 import { onDataChange, repo } from "@/lib/study/repo";
 import { spssSyntax } from "@/lib/study/spss";
@@ -59,6 +60,11 @@ export function ResponsesPanel({ study }: { study: Study }) {
           <Button disabled={!sessions.length} onClick={() => download(`${slug}-events.csv`, eventsCsv(sessions))}>
             {t("events")}
           </Button>
+          {questionsOf(study).some((q) => q.type === "short" || q.type === "long") && (
+            <Link href={`/studio/${study.id}/coding`} className="inline-flex min-h-11 items-center rounded-md border border-ice px-4 text-sm font-semibold text-ice hover:bg-ice hover:text-void">
+              {t("analyseSentiment")}
+            </Link>
+          )}
           <Button onClick={() => download(`${slug}-codebook.csv`, codebookCsv(study))}>{t("codebook")}</Button>
           <Button onClick={() => download(`${slug}-labels.sps`, spssSyntax(study, L))}>{t("spss")}</Button>
           <Button kind="danger" disabled={!all.length} onClick={deleteAll}>
