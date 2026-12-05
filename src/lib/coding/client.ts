@@ -7,6 +7,7 @@ import type { CodeLabel, Coder, CodingSetup, Unit } from "./units";
 /** What the researcher's coding screen receives (see lib/server/coding.ts). */
 export type OwnerCoding = {
   study: { id: string; name: string; languages: Lang[] };
+  role: "owner" | "editor" | "viewer";
   questions: { variable: string; text: L10n }[];
   hasConditions: boolean;
   setup: CodingSetup | null;

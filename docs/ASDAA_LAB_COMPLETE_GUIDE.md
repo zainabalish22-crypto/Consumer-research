@@ -86,7 +86,7 @@ A researcher can use each tool on its own, or combine the study tools (forms, e-
 
 ## 4. Accounts
 
-**Status: Live** (password reset and email confirmation planned).
+**Status: Live.** Email features work once the platform's email is switched on (see 4.3).
 
 **Creating an account:** name (optional), email, password (at least 10 characters). No payment details are ever asked for.
 
@@ -95,10 +95,37 @@ A researcher can use each tool on its own, or combine the study tools (forms, e-
 **How passwords are kept:** only as scrypt hashes with a random salt; the password itself is never stored. A signed-in session is a random token in a secure, http-only cookie (30 days); the database stores only the token's SHA-256 hash, so a copy of the database cannot be used to sign in.
 
 **Account page (`/account`):**
-- shows the researcher's name and email;
-- **Delete my account permanently:** the researcher types their email to confirm; this deletes the account, all its studies, every response, and all uploaded images and videos, and signs them out. It cannot be undone.
+- shows the researcher's name and email, and whether the email is confirmed (with "Send the email again");
+- a link to reset the password;
+- **Delete my account permanently:** the researcher types their email to confirm; this deletes the account, all its studies (also for the people they were shared with), every response, and all uploaded images and videos, and signs them out. Studies shared with them stay with their owners. It cannot be undone.
 
-**Planned (once email is set up from hello@asdaalab.com):** password reset by email, email confirmation at sign-up, inviting a supervisor or co-researcher to a study with view or edit rights.
+### 4.1 Email confirmation and password reset
+
+- **Confirmation:** at sign-up an email with a link is sent (single use, 7 days). Until it is clicked the studio shows a reminder with "Send the email again" (at most 3 emails an hour). Researchers can build at once; **publishing and sharing need a confirmed email**. Studies already published keep running.
+- **Forgot your password?** (sign-in page, `/forgot-password`): the reply is the same whether or not the address has an account. The link (`/reset-password/<link>`) works once and lasts 1 hour; the link is used only when the new password is saved. Saving signs the account out everywhere, cancels other reset links, signs in, and also confirms the email.
+- Links are random tokens; the database keeps only their SHA-256. Links in emails always use the site's own address (`SITE_URL`, else www.asdaalab.com), never one taken from the request.
+
+### 4.2 Sharing a study
+
+- **Share** on a study opens the sharing panel. The owner enters an email and a role: **Viewer** (sees the study and its responses, downloads data, previews, opens coding results) or **Editor** (also edits, previews, publishes, closes the study and codes answers). Only the **owner** deletes the study or responses and manages sharing. Members can leave a study.
+- An address that already has an account gets access at once (and an email). Otherwise an **invitation** is sent (`/invite/<link>`, 14 days). The invited person creates an account or signs in with that same address and accepts. Accepting an emailed invitation also confirms the address; when an address is confirmed, any invitations waiting for it are accepted too.
+- Shared studies appear in the studio list with "Shared by …" and the role. A viewer sees every tab with the controls switched off.
+- Tables: `study_members` (study, user, role) and `study_invites` (address, role, token hash, expiry), both removed with the study.
+
+### 4.3 Switching email on
+
+Emails are sent from hello@asdaalab.com through **Microsoft Graph** (Microsoft is retiring password-based SMTP for Microsoft 365). Until the settings below exist, the hosted site sends nothing: confirmation is not required, "Forgot your password?" says email isn't available yet, and invitations are shown to the owner as a link to send themselves. On a developer's computer, emails are written to `outbox.log` in the local data folder.
+
+The owner does these steps themselves (no secrets go through the assistant):
+1. Create the mailbox hello@asdaalab.com in Microsoft 365.
+2. In the Microsoft Entra admin centre, register an app (e.g. "Asdaa Lab mail"), add the **Application** permission **Mail.Send** for Microsoft Graph, and grant admin consent. Create a client secret and note its expiry date.
+3. Recommended: limit the app to the hello@ mailbox with an Exchange Online application access policy (or RBAC for Applications), so it cannot send as anyone else.
+4. In Vercel → Settings → Environment Variables (Production), add `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` and `MAIL_FROM` = hello@asdaalab.com, then redeploy.
+5. Test: create an account with a new address, and use "Forgot your password?".
+
+Existing researchers will then see the confirmation reminder once.
+
+If the Microsoft 365 plan is managed by GoDaddy and the Entra admin centre doesn't allow app registrations or admin consent, sending through Microsoft isn't possible this way; the sending code is in one file (`mail.ts`), so a free sending service could replace it, with the owner's agreement.
 
 ---
 
@@ -514,13 +541,11 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 
 ## 18. Status and roadmap
 
-**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; sentiment analysis (including coding a study's open-ended answers with a second coder) and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
+**Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; email confirmation, password reset and sharing studies (sending switches on with the mail settings); sentiment analysis (including coding a study's open-ended answers with a second coder) and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
 
-**Planned, in order:**
-1. Email from hello@asdaalab.com: password reset, email confirmation, sharing a study with view or edit rights.
-2. The Asdaa Research Agent (award entry).
+**Planned:** the Asdaa Research Agent (award entry).
 
-**Needed from the owner:** create the hello@asdaalab.com mailbox; add `ANTHROPIC_API_KEY` in Vercel.
+**Needed from the owner:** create the hello@asdaalab.com mailbox and switch email on (4.3); add `ANTHROPIC_API_KEY` in Vercel.
 
 ---
 

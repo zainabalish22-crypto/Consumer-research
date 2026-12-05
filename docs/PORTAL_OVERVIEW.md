@@ -19,7 +19,8 @@ Asdaa Lab is a free, bilingual (Arabic and English) research platform for media,
 - The studio and the analysis tools' working steps require sign-in. The homepage, the About page and the tool pages are open to everyone.
 - The account page shows the researcher's details and can **permanently delete the account** with all its studies, responses and uploaded files, after the researcher types their email to confirm.
 - Accounts are stored in a database in Frankfurt (Neon, free plan).
-- **Planned:** password reset and email confirmation, once the platform's email (hello@asdaalab.com) is set up.
+- **Email confirmation and password reset** by email from hello@asdaalab.com. Researchers can build straight away; publishing and sharing need a confirmed email. These switch on once the mailbox is connected; until then publishing works without confirmation.
+- **Sharing a study** with a supervisor or co-researcher as a **Viewer** (sees the study and responses, downloads data) or **Editor** (also edits and publishes). Only the owner deletes the study or responses and manages sharing. People without an account get an invitation (14 days) and accept after signing up with the same email.
 
 ## The studio · Live
 
@@ -127,7 +128,7 @@ A panel in the studio and tools pages. It reads only the wording and structure o
 
 ## Privacy and data protection
 
-- Participant data is stored in the researcher's account, visible only to them, and never used for advertising.
+- Participant data is stored in the researcher's account, visible only to them and the people they share a study with, and never used for advertising.
 - Analysis files (sentiment, network) are processed on the researcher's device and not uploaded.
 - The platform does not collect data from social media platforms; researchers are responsible for how they obtained their data and for their ethics approvals.
 - The assistant never reads participants' answers.
@@ -135,5 +136,4 @@ A panel in the studio and tools pages. It reads only the wording and structure o
 
 ## Still to come
 
-1. Email from hello@asdaalab.com: password reset, email confirmation, and sharing a study with a supervisor or co-researcher (view or edit).
-2. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.
+1. The **Asdaa Research Agent** for the Dubai Chamber *Create AI Agents* challenge: from a research question to a planned, built and piloted study, then data-quality checks, analysis and draft methods and results, with the researcher approving each step.

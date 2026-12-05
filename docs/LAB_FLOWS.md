@@ -48,6 +48,9 @@ Your key covers **30 questions per researcher per day**; researchers can add the
 
 Send from **hello@asdaalab.com through Microsoft 365** (owner's choice). Needs the mailbox created and SMTP sending allowed; if Microsoft blocks it, ask the owner before switching to a free sending service. Unlocks: password reset, email confirmation, study invitations.
 
+- Phase 6 answers (owner, 2026-12-06): **build now**, before the mailbox exists; sending is switched on later by adding the mail settings in Vercel. Confirmation is **soft**: researchers can sign in and build at once, with a reminder banner; **publishing and sharing need a confirmed email**. Sharing roles: **Viewer** (sees the study and responses, downloads data) and **Editor** (also edits, previews, publishes); only the owner deletes the study or responses and manages sharing. People without an account get an **invite email**; after signing up with that email the study appears in their studio; invites expire after 14 days.
+- Working defaults: until sending is on, the live site does not require confirmation (so publishing keeps working), "Forgot password" says email isn't available yet, and invites can be copied as a link by the owner; on the developer's computer emails are written to a local log. Reset links last 1 hour, confirmation links 7 days, both single-use. Studies already published keep running whatever the confirmation state.
+
 ## Asdaa Research Agent (award entry, agreed 2026-11-27)
 
 For the Dubai Chamber of Digital Economy's **Create AI Agents Championship**: Community category, owner applying alone. Registration and all materials in **English**; submission (prototype, pitch deck, demo video) in January 2027; finalists show a fully working agent live (final early May 2027). Existing projects may enter with a new agentic feature; it must be original and protect personal data.

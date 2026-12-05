@@ -132,6 +132,41 @@ async function migrate(run: Runner) {
       at timestamptz not null default now(),
       primary key (study_id, coder, unit)
     )`,
+    // Email: when the address was confirmed (null until then).
+    `alter table users add column if not exists email_confirmed_at timestamptz`,
+    // Single-use links sent by email: confirming the address and resetting the password.
+    `create table if not exists email_tokens (
+      token_hash text primary key,
+      user_id text not null references users(id) on delete cascade,
+      kind text not null,
+      email text not null,
+      expires_at timestamptz not null,
+      used_at timestamptz,
+      created_at timestamptz not null default now()
+    )`,
+    `create index if not exists email_tokens_user on email_tokens(user_id, kind, created_at)`,
+    // Studies shared with other researchers: "viewer" or "editor". The owner stays in studies.
+    `create table if not exists study_members (
+      study_id text not null references studies(id) on delete cascade,
+      user_id text not null references users(id) on delete cascade,
+      role text not null,
+      added_at timestamptz not null default now(),
+      primary key (study_id, user_id)
+    )`,
+    `create index if not exists study_members_user on study_members(user_id)`,
+    // Invitations to people without an account yet (or not yet accepted).
+    `create table if not exists study_invites (
+      id text primary key,
+      study_id text not null references studies(id) on delete cascade,
+      email text not null,
+      role text not null,
+      token_hash text not null unique,
+      emailed boolean not null default false,
+      created_at timestamptz not null default now(),
+      expires_at timestamptz not null,
+      unique (study_id, email)
+    )`,
+    `create index if not exists study_invites_email on study_invites(email)`,
   ];
   for (const s of statements) await run(s, []);
 }

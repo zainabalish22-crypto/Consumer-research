@@ -15,7 +15,8 @@ import { Button, Icon, IconButton } from "./ui";
 
 type View = "summary" | "individual" | "table";
 
-export function ResponsesPanel({ study }: { study: Study }) {
+export function ResponsesPanel({ study, role = "owner" }: { study: Study; role?: "owner" | "editor" | "viewer" }) {
+  const owner = role === "owner";
   const t = useTranslations("studio.data");
   const [all, setAll] = useState<Session[]>([]);
   const [includeTest, setIncludeTest] = useState(false);
@@ -67,9 +68,11 @@ export function ResponsesPanel({ study }: { study: Study }) {
           )}
           <Button onClick={() => download(`${slug}-codebook.csv`, codebookCsv(study))}>{t("codebook")}</Button>
           <Button onClick={() => download(`${slug}-labels.sps`, spssSyntax(study, L))}>{t("spss")}</Button>
-          <Button kind="danger" disabled={!all.length} onClick={deleteAll}>
-            {t("deleteAll")}
-          </Button>
+          {owner && (
+            <Button kind="danger" disabled={!all.length} onClick={deleteAll}>
+              {t("deleteAll")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -86,7 +89,7 @@ export function ResponsesPanel({ study }: { study: Study }) {
       ) : view === "summary" ? (
         <Summary study={study} sessions={sessions} L={L} />
       ) : view === "individual" ? (
-        <Individual study={study} sessions={sessions} L={L} />
+        <Individual study={study} sessions={sessions} L={L} canDelete={owner} />
       ) : (
         <Table study={study} sessions={sessions} />
       )}
@@ -277,7 +280,7 @@ function QuestionSummary({ q, answers, L }: { q: Question; answers: Answer[]; L:
 
 /* ------------------------------------------------------------------ individual */
 
-function Individual({ study, sessions, L }: { study: Study; sessions: Session[]; L: Lang }) {
+function Individual({ study, sessions, L, canDelete }: { study: Study; sessions: Session[]; L: Lang; canDelete: boolean }) {
   const t = useTranslations("studio.data");
   const format = useFormatter();
   const label = useLabels(L);
@@ -303,11 +306,13 @@ function Individual({ study, sessions, L }: { study: Study; sessions: Session[];
         <IconButton label={t("next")} disabled={at >= sessions.length - 1} onClick={() => setI(at + 1)}>
           <span className="rtl:rotate-180">›</span>
         </IconButton>
-        <span className="ms-auto">
-          <IconButton label={t("deleteSession")} onClick={() => window.confirm(t("confirmDeleteOne")) && repo.deleteSession(s.id)}>
-            {Icon.x}
-          </IconButton>
-        </span>
+        {canDelete && (
+          <span className="ms-auto">
+            <IconButton label={t("deleteSession")} onClick={() => window.confirm(t("confirmDeleteOne")) && repo.deleteSession(s.id)}>
+              {Icon.x}
+            </IconButton>
+          </span>
+        )}
       </div>
       <p className="font-mono text-xs text-faint">
         <span dir="ltr">{s.id.slice(0, 8)}</span> · {s.test ? t("test") : t("real")} · {t(s.status === "screened" ? "screened" : s.status)} · {format.dateTime(new Date(s.startedAt), { dateStyle: "medium", timeStyle: "short" })}

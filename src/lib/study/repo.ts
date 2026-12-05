@@ -8,7 +8,13 @@ import type { Session, Study } from "./types";
  * functions only, so storage stays in one place.
  */
 export type StudyMeta = { publishedVersion: number | null; publishedAt?: string; changedSincePublish: boolean };
-export type StudyRow = { study: Study; meta: StudyMeta };
+export type Role = "owner" | "editor" | "viewer";
+export type StudyAccess = { role: Role; owner?: string };
+export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess };
+export type Member = { userId: string; email: string; name: string; role: "viewer" | "editor" };
+export type Invite = { id: string; email: string; role: "viewer" | "editor"; expiresAt: string; emailed: boolean };
+export type Sharing = { role: Role; owner: { email: string; name: string }; members: Member[]; invites: Invite[]; mail: boolean };
+export type ShareResult = { result: "added" | "invited"; emailed: boolean; link?: string };
 export type StudyListRow = StudyRow & { completed: number; unfinished: number };
 
 /** A failed request, with the server's error code (e.g. "signIn", "notFound"). */
@@ -74,6 +80,18 @@ export const repo = {
     const r = await call<StudyRow>(`/api/studies/${encodeURIComponent(id)}/publish`, { method: "POST" });
     changed();
     return r;
+  },
+
+  sharing: (id: string) => call<Sharing>(`/api/studies/${encodeURIComponent(id)}/sharing`),
+  share: async (id: string, email: string, role: "viewer" | "editor", lang: string) => {
+    const r = await call<ShareResult>(`/api/studies/${encodeURIComponent(id)}/sharing`, { method: "POST", body: JSON.stringify({ email, role, lang }) });
+    changed();
+    return r;
+  },
+  setRole: (id: string, userId: string, role: "viewer" | "editor") => call(`/api/studies/${encodeURIComponent(id)}/sharing`, { method: "PATCH", body: JSON.stringify({ userId, role }) }),
+  unshare: async (id: string, who: { userId: string } | { inviteId: string }) => {
+    await call(`/api/studies/${encodeURIComponent(id)}/sharing`, { method: "DELETE", body: JSON.stringify(who) });
+    changed();
   },
 
   listSessions: async (studyId: string) => (await call<{ sessions: Session[] }>(`/api/studies/${encodeURIComponent(studyId)}/sessions`)).sessions,

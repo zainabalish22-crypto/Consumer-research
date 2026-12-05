@@ -193,7 +193,7 @@ export function StudioHome() {
           <p className="text-dim">{t("empty")}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line-2 border-y border-line-2">
-            {rows.map(({ study: s, meta, completed, unfinished }) => (
+            {rows.map(({ study: s, meta, access, completed, unfinished }) => (
               <li key={s.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <Link href={`/studio/${s.id}`} className="truncate text-lg hover:text-signal">
@@ -204,15 +204,22 @@ export function StudioHome() {
                     {s.settings?.closed ? ` · ${t("closedBadge")}` : ""} · {t("responses", { n: completed })}
                     {unfinished > 0 ? ` · ${t("unfinished", { n: unfinished })}` : ""} · {t("updated", { date: format.dateTime(new Date(s.updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}
                   </span>
+                  {access.role !== "owner" && (
+                    <span className="text-xs text-ice">
+                      {t("share.sharedBy", { owner: access.owner ?? "" })} · {t(`share.role.${access.role}`)}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/studio/${s.id}`} className="inline-flex min-h-11 items-center rounded-md bg-photon px-4 text-sm font-semibold text-void hover:bg-white">
                     {t("open")}
                   </Link>
                   <Button onClick={() => duplicate(s)}>{t("duplicate")}</Button>
-                  <Button kind="danger" onClick={() => remove(s)}>
-                    {t("delete")}
-                  </Button>
+                  {access.role === "owner" && (
+                    <Button kind="danger" onClick={() => remove(s)}>
+                      {t("delete")}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}

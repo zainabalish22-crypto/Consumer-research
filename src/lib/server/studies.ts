@@ -7,7 +7,9 @@ import { DEFAULT_SETTINGS, type Assignment, type Design, type Session, type Stud
 
 /**
  * Studies, published versions and participant sessions, stored in the database. Researcher
- * functions always take the owner's id and touch only that owner's rows.
+ * functions take the signed-in researcher's id and check their access: the owner can do
+ * everything; an editor can change, preview and publish; a viewer can read the study and its
+ * responses. Only the owner deletes the study or responses and manages sharing.
  */
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : undefined);
@@ -18,12 +20,23 @@ const json = (v: unknown) => JSON.stringify(v);
 export const MAX_STUDY_CHARS = 2_000_000;
 export const MAX_SESSION_CHARS = 1_000_000;
 
+export type Role = "owner" | "editor" | "viewer";
+export const canEdit = (r: Role | null): r is "owner" | "editor" => r === "owner" || r === "editor";
 export type StudyMeta = { publishedVersion: number | null; publishedAt?: string; changedSincePublish: boolean };
-export type StudyRow = { study: Study; meta: StudyMeta };
+/** The researcher's role, and the owner's email when the study is shared with them. */
+export type StudyAccess = { role: Role; owner?: string };
+export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess };
+
+/** The researcher's role on a study, or null when they have none. */
+export async function roleOf(userId: string, studyId: string): Promise<Role | null> {
+  const rows = await sql<{ role: Role }>`select 'owner' as role from studies where id = ${studyId} and owner_id = ${userId}
+    union all select role from study_members where study_id = ${studyId} and user_id = ${userId}`;
+  return rows.find((r) => r.role === "owner")?.role ?? rows[0]?.role ?? null;
+}
 
 type Row = { id: string; owner_id: string; data: Study; published_version: number | null; published_at: unknown; updated_at: unknown; content_updated_at: unknown; created_at: unknown };
 
-function toStudy(r: Row): StudyRow {
+function toStudy(r: Row & { role?: Role; owner_email?: string }): StudyRow {
   const updated = iso(r.updated_at)!;
   const published = iso(r.published_at);
   // Content saved more than a second after publishing means the draft differs from the live
@@ -32,35 +45,49 @@ function toStudy(r: Row): StudyRow {
   return {
     study: { ...r.data, settings: { ...DEFAULT_SETTINGS, ...r.data.settings }, updatedAt: updated, createdAt: iso(r.created_at)! },
     meta: { publishedVersion: r.published_version, publishedAt: published, changedSincePublish: changed },
+    access: r.role && r.role !== "owner" ? { role: r.role, owner: r.owner_email } : { role: "owner" },
   };
 }
 
 /* ----------------------------------------------------------------------------- researcher */
 
-export async function listStudies(ownerId: string) {
-  const rows = await sql<Row & { completed: number; unfinished: number }>`
-    select s.*,
+/** The researcher's own studies and those shared with them, newest first. */
+export async function listStudies(userId: string) {
+  const rows = await sql<Row & { completed: number; unfinished: number; role: Role; owner_email: string }>`
+    select s.*, a.role, u.email as owner_email,
       (select count(*)::int from sessions_run r where r.study_id = s.id and not r.test and r.status = 'completed') as completed,
       (select count(*)::int from sessions_run r where r.study_id = s.id and not r.test and r.status = 'active') as unfinished
-    from studies s where s.owner_id = ${ownerId} order by s.updated_at desc`;
+    from (select id as study_id, 'owner' as role from studies where owner_id = ${userId}
+          union all select study_id, role from study_members where user_id = ${userId}) a
+    join studies s on s.id = a.study_id join users u on u.id = s.owner_id
+    order by s.updated_at desc`;
   return rows.map((r) => ({ ...toStudy(r), completed: r.completed, unfinished: r.unfinished }));
 }
 
-export async function getStudy(ownerId: string, id: string): Promise<StudyRow | null> {
-  const rows = await sql<Row>`select * from studies where id = ${id} and owner_id = ${ownerId}`;
-  return rows[0] ? toStudy(rows[0]) : null;
+/** One study the researcher owns or that is shared with them. */
+export async function getStudy(userId: string, id: string): Promise<StudyRow | null> {
+  const role = await roleOf(userId, id);
+  if (!role) return null;
+  const rows = await sql<Row & { owner_email: string }>`select s.*, u.email as owner_email from studies s join users u on u.id = s.owner_id where s.id = ${id}`;
+  return rows[0] ? toStudy({ ...rows[0], role }) : null;
 }
 
-/** Creates or updates a draft. Returns false when the id belongs to someone else. */
-export async function saveStudy(ownerId: string, study: Study): Promise<boolean> {
-  const rows = await sql<{ id: string }>`
-    insert into studies (id, owner_id, data) values (${study.id}, ${ownerId}, ${json(study)}::jsonb)
-    on conflict (id) do update set data = excluded.data, updated_at = now(),
-      content_updated_at = case when (studies.data - 'settings' - 'updatedAt' - 'status' - 'version') is distinct from (excluded.data - 'settings' - 'updatedAt' - 'status' - 'version')
-        then now() else studies.content_updated_at end
-    where studies.owner_id = ${ownerId}
-    returning id`;
-  return rows.length > 0;
+/**
+ * Creates a draft (as its owner) or saves one the researcher may edit. Returns false when the
+ * id belongs to someone else or the researcher may only view it.
+ */
+export async function saveStudy(userId: string, study: Study): Promise<boolean> {
+  const role = await roleOf(userId, study.id);
+  if (role === "viewer") return false;
+  if (!role) {
+    const rows = await sql<{ id: string }>`insert into studies (id, owner_id, data) values (${study.id}, ${userId}, ${json(study)}::jsonb) on conflict (id) do nothing returning id`;
+    return rows.length > 0;
+  }
+  await sql`update studies set data = ${json(study)}::jsonb, updated_at = now(),
+      content_updated_at = case when (data - 'settings' - 'updatedAt' - 'status' - 'version') is distinct from (${json(study)}::jsonb - 'settings' - 'updatedAt' - 'status' - 'version')
+        then now() else content_updated_at end
+    where id = ${study.id}`;
+  return true;
 }
 
 export async function deleteStudy(ownerId: string, id: string) {
@@ -68,19 +95,18 @@ export async function deleteStudy(ownerId: string, id: string) {
 }
 
 /** Freezes the current draft as the next version; participants receive the newest version. */
-export async function publishStudy(ownerId: string, id: string): Promise<StudyRow | null> {
-  const current = await getStudy(ownerId, id);
-  if (!current) return null;
+export async function publishStudy(userId: string, id: string): Promise<StudyRow | null> {
+  const current = await getStudy(userId, id);
+  if (!current || !canEdit(current.access.role)) return null;
   const version = (current.meta.publishedVersion ?? 0) + 1;
   const snapshot: Study = { ...current.study, status: "published", version };
   await sql`insert into study_versions (study_id, version, data) values (${id}, ${version}, ${json(snapshot)}::jsonb)`;
-  await sql`update studies set data = ${json(snapshot)}::jsonb, published_version = ${version}, published_at = now(), updated_at = now(), content_updated_at = now() where id = ${id} and owner_id = ${ownerId}`;
-  return getStudy(ownerId, id);
+  await sql`update studies set data = ${json(snapshot)}::jsonb, published_version = ${version}, published_at = now(), updated_at = now(), content_updated_at = now() where id = ${id}`;
+  return getStudy(userId, id);
 }
 
-export async function listSessions(ownerId: string, studyId: string): Promise<Session[] | null> {
-  const owned = await sql`select 1 from studies where id = ${studyId} and owner_id = ${ownerId}`;
-  if (!owned.length) return null;
+export async function listSessions(userId: string, studyId: string): Promise<Session[] | null> {
+  if (!(await roleOf(userId, studyId))) return null;
   const rows = await sql<{ data: Session }>`select data from sessions_run where study_id = ${studyId} order by started_at`;
   return rows.map((r) => r.data);
 }
@@ -116,9 +142,9 @@ export async function publishedStudy(id: string): Promise<{ study: Study; state:
   return { study, state: closed ? "closed" : "open" };
 }
 
-/** The draft, for the owner's own preview. */
-export async function draftForOwner(ownerId: string, id: string) {
-  const r = await getStudy(ownerId, id);
+/** The draft, for a preview by the owner or a researcher it is shared with. */
+export async function draftForOwner(userId: string, id: string) {
+  const r = await getStudy(userId, id);
   return r ? r.study : null;
 }
 

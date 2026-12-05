@@ -5,11 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useOfferToAssistant } from "@/lib/assistant/context";
 import { studyOutline } from "@/lib/assistant/outline";
-import { repo, type StudyMeta } from "@/lib/study/repo";
+import { useMe } from "@/components/auth/ConfirmEmail";
+import { repo, RepoError, type StudyAccess, type StudyMeta } from "@/lib/study/repo";
 import { DEFAULT_SETTINGS, type Study, type StudySettings } from "@/lib/study/types";
 import { cells } from "@/lib/study/engine";
 import { DesignPanel } from "./DesignPanel";
 import { ResponsesPanel } from "./ResponsesPanel";
+import { SharePanel } from "./SharePanel";
 import { FormEditor } from "./FormEditor";
 import { ShopEditor } from "./ShopEditor";
 import { VillageEditor } from "./VillageEditor";
@@ -21,6 +23,8 @@ type Tab = "flow" | "design" | "shop" | "village" | "settings" | "data";
 function useStudy(id: string) {
   const [study, setStudy] = useState<Study | null | undefined>(undefined);
   const [meta, setMeta] = useState<StudyMeta | null>(null);
+  const [access, setAccess] = useState<StudyAccess>({ role: "owner" });
+  const readOnly = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -31,13 +35,17 @@ function useStudy(id: string) {
         latest.current = row?.study ?? null;
         setStudy(row?.study ?? null);
         setMeta(row?.meta ?? null);
+        if (row?.access) {
+          setAccess(row.access);
+          readOnly.current = row.access.role === "viewer";
+        }
       },
       () => setStudy(null),
     );
   }, [id]);
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
-    if (latest.current) {
+    if (latest.current && !readOnly.current) {
       try {
         setMeta(await repo.saveStudy(latest.current));
         setSaveFailed(false);
@@ -57,6 +65,8 @@ function useStudy(id: string) {
   }, [flush, id]);
   const update = useCallback(
     (fn: (s: Study) => Study) => {
+      // A viewer can't change the study.
+      if (readOnly.current) return;
       setStudy((prev) => {
         if (!prev) return prev;
         const next = fn(prev);
@@ -72,7 +82,7 @@ function useStudy(id: string) {
   // Save anything pending when leaving the page.
   useEffect(() => {
     const out = () => {
-      if (latest.current) repo.saveStudy(latest.current).catch(() => {});
+      if (latest.current && !readOnly.current) repo.saveStudy(latest.current).catch(() => {});
     };
     window.addEventListener("pagehide", out);
     return () => {
@@ -80,14 +90,17 @@ function useStudy(id: string) {
       window.clearTimeout(timer.current);
     };
   }, []);
-  return { study, meta, update, saving, saveFailed, flush, publish };
+  return { study, meta, access, update, saving, saveFailed, flush, publish };
 }
 
 export function StudyEditor({ id }: { id: string }) {
   const t = useTranslations("studio");
   const locale = useLocale();
-  const { study, meta, update, saving, saveFailed, flush, publish } = useStudy(id);
+  const { study, meta, access, update, saving, saveFailed, flush, publish } = useStudy(id);
+  const me = useMe();
   const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [showShare, setShowShare] = useState(false);
   const [previewAs, setPreviewAs] = useState("");
   // The assistant can read the study's wording and structure (never its responses).
   useOfferToAssistant(study ? { title: study.name, detail: studyOutline(study) } : null);
@@ -121,11 +134,15 @@ export function StudyEditor({ id }: { id: string }) {
   const settings: StudySettings = { ...DEFAULT_SETTINGS, ...study.settings };
   const link = typeof window !== "undefined" ? `${window.location.origin}/${study.languages[0] ?? locale}/s/${study.id}` : "";
   const published = meta?.publishedVersion ?? null;
+  const viewer = access.role === "viewer";
   const closedNow = !!settings.closed || (!!settings.closesAt && Date.parse(settings.closesAt) < Date.now());
   async function doPublish() {
     setPublishing(true);
+    setPublishError(null);
     try {
       await publish();
+    } catch (e) {
+      setPublishError(e instanceof RepoError && e.code === "confirmEmail" ? "confirmEmail" : "publishFailed");
     } finally {
       setPublishing(false);
     }
@@ -168,7 +185,8 @@ export function StudyEditor({ id }: { id: string }) {
           >
             {t("preview")}
           </Button>
-          {!published ? (
+          <Button onClick={() => setShowShare((v) => !v)}>{t("share.button")}</Button>
+          {viewer ? null : !published ? (
             <Button kind="primary" disabled={publishing} onClick={doPublish}>
               {t("publish")}
             </Button>
@@ -184,6 +202,23 @@ export function StudyEditor({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      {access.role !== "owner" && (
+        <p className="rounded-md border border-line-2 bg-carbon px-4 py-3 text-sm text-mist">
+          {t("share.sharedBy", { owner: access.owner ?? "" })} · {t(`share.role.${access.role}`)}. {t(viewer ? "share.viewerNote" : "share.editorNote")}
+        </p>
+      )}
+      {publishError && (
+        <p role="alert" className="rounded-md border border-danger px-4 py-3 text-sm text-danger">
+          {t(`share.${publishError}`)}{" "}
+          {publishError === "confirmEmail" && (
+            <Link href="/account" className="underline underline-offset-4">
+              {t("share.toAccount")}
+            </Link>
+          )}
+        </p>
+      )}
+      {showShare && <SharePanel studyId={study.id} myEmail={me?.email} />}
 
       {published && (
         <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-carbon p-4">
@@ -221,12 +256,15 @@ export function StudyEditor({ id }: { id: string }) {
       </div>
 
       <div role="tabpanel">
+        {/* A viewer sees every tab, with the controls switched off (the responses stay usable). */}
+        <fieldset disabled={viewer && tab !== "data"} className="contents">
         {tab === "flow" && <FormEditor study={study} update={update} openShop={() => setTab("shop")} openVillage={() => setTab("village")} />}
         {tab === "design" && <DesignPanel study={study} update={update} />}
         {tab === "shop" && hasShop && study.shop && <ShopEditor study={study} update={update} />}
         {tab === "village" && hasVillage && <VillageEditor study={study} update={update} />}
         {tab === "settings" && <Settings study={study} update={update} />}
-        {tab === "data" && <ResponsesPanel study={study} />}
+        </fieldset>
+        {tab === "data" && <ResponsesPanel study={study} role={access.role} />}
       </div>
     </main>
   );

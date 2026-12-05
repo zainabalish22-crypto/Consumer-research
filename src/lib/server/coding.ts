@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { sql } from "@/lib/db";
 import { betweenFactors, exportQuestions } from "@/lib/study/engine";
 import type { L10n, Session, Study } from "@/lib/study/types";
-import { getStudy, listSessions } from "./studies";
+import { canEdit, getStudy, listSessions } from "./studies";
 import { inSample, isCodeLabel, openQuestions, parseUnit, SHARES, unitsOf, type CodeLabel, type Coder, type CodingSetup, type Unit } from "@/lib/coding/units";
 
 /**
@@ -46,6 +46,7 @@ export async function codingForOwner(ownerId: string, studyId: string) {
   const units = row ? unitsOf(sessions, row.data, conditionOf(study)) : [];
   return {
     study: { id: study.id, name: study.name, languages: study.languages },
+    role: owned.access.role,
     questions: questionInfo(study),
     hasConditions: betweenFactors(study.design).length > 0,
     setup: row?.data ?? null,
@@ -58,7 +59,7 @@ export async function codingForOwner(ownerId: string, studyId: string) {
 /** Saves which questions are coded and the second coder's share. */
 export async function saveSetup(ownerId: string, studyId: string, input: { questions: unknown; share: unknown }): Promise<CodingSetup | "notFound" | "invalid"> {
   const owned = await getStudy(ownerId, studyId);
-  if (!owned) return "notFound";
+  if (!owned || !canEdit(owned.access.role)) return "notFound";
   const allowed = new Set(questionInfo(owned.study).map((q) => q.variable));
   if (!Array.isArray(input.questions) || !SHARES.includes(Number(input.share))) return "invalid";
   const questions = [...new Set(input.questions.filter((v): v is string => typeof v === "string" && allowed.has(v)))];
@@ -71,7 +72,7 @@ export async function saveSetup(ownerId: string, studyId: string, input: { quest
 
 /** Makes a new private link (the old one stops working) or turns the link off. */
 export async function setLink(ownerId: string, studyId: string, on: boolean): Promise<string | null | "notFound"> {
-  if (!(await getStudy(ownerId, studyId)) || !(await setupRow(studyId))) return "notFound";
+  if (!canEdit((await getStudy(ownerId, studyId))?.access.role ?? null) || !(await setupRow(studyId))) return "notFound";
   const token = on ? randomBytes(24).toString("base64url") : null;
   await sql`update coding set link_token = ${token}, link_active = ${on}, updated_at = now() where study_id = ${studyId}`;
   return token;
@@ -102,7 +103,7 @@ export function readLabelPairs(v: unknown, max = 500): [string, CodeLabel | null
  * other labels are removed first (used for the final labels, which are sent all at once).
  */
 export async function saveOwnerLabels(ownerId: string, studyId: string, coder: 0 | 1, labels: [string, CodeLabel | null][], replace: boolean) {
-  if (!(await getStudy(ownerId, studyId)) || !(await setupRow(studyId))) return false;
+  if (!canEdit((await getStudy(ownerId, studyId))?.access.role ?? null) || !(await setupRow(studyId))) return false;
   if (replace) await sql`delete from coding_labels where study_id = ${studyId} and coder = ${coder}`;
   await setLabels(studyId, coder, labels);
   return true;

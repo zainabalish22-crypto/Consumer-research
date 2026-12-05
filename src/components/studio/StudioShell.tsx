@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { AccountLink } from "@/components/auth/AccountLink";
+import { ConfirmBanner } from "@/components/auth/ConfirmEmail";
 import { Wordmark } from "@/components/site/Logo";
 import { Link, usePathname } from "@/i18n/navigation";
 
@@ -33,6 +34,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
         {t("local")}
       </p>
+      <ConfirmBanner />
       {children}
       <AssistantPanel />
     </div>

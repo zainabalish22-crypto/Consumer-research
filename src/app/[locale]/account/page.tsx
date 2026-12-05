@@ -1,6 +1,8 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
+import { EmailStatus } from "@/components/auth/ConfirmEmail";
 import { DeleteAccount } from "@/components/auth/DeleteAccount";
+import { Link } from "@/i18n/navigation";
 import { ToolShell } from "@/components/tools/ToolShell";
 import { brandName } from "@/config/brand";
 import { currentUser } from "@/lib/auth";
@@ -37,7 +39,13 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
             {user.email}
           </dd>
         </dl>
-        <p className="text-sm leading-relaxed text-faint">{t("passwordNote")}</p>
+        <EmailStatus />
+        <p className="text-sm leading-relaxed text-dim">
+          {t("passwordNote")}{" "}
+          <Link href="/forgot-password" className="text-ice underline underline-offset-4 hover:text-photon">
+            {t("passwordLink")}
+          </Link>
+        </p>
         <DeleteAccount email={user.email} home={`/${locale}`} />
       </main>
     </ToolShell>

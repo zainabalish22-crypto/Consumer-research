@@ -9,7 +9,7 @@ import { sql } from "@/lib/db";
  * random salt. A session is a random token kept in an httpOnly cookie; the database stores
  * only the token's SHA-256, so a leaked database cannot be used to sign in.
  */
-export type User = { id: string; email: string; name: string };
+export type User = { id: string; email: string; name: string; confirmed?: boolean };
 
 const COOKIE = "tess_session";
 const DAYS = 30;
@@ -33,7 +33,7 @@ export async function verifyPassword(password: string, stored: string) {
   return key.length === expected.length && timingSafeEqual(key, expected);
 }
 
-const sha = (v: string) => createHash("sha256").update(v).digest("hex");
+export const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** Too many failed sign-ins for one email in a short time: slow guessing down. */
@@ -63,6 +63,9 @@ export async function checkCredentials(email: string, password: string): Promise
   return (await verifyPassword(password, u.password_hash)) ? { id: u.id, email: u.email, name: u.name } : null;
 }
 
+/** Signs the researcher out everywhere (after a password reset). */
+export const endAllSessions = (userId: string) => sql`delete from sessions where user_id = ${userId}`;
+
 export async function startSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + DAYS * 864e5);
@@ -81,7 +84,7 @@ export async function endSession() {
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const rows = await sql<User>`select u.id, u.email, u.name from sessions s join users u on u.id = s.user_id where s.token_hash = ${sha(token)} and s.expires_at > now()`;
+  const rows = await sql<User>`select u.id, u.email, u.name, (u.email_confirmed_at is not null) as confirmed from sessions s join users u on u.id = s.user_id where s.token_hash = ${sha(token)} and s.expires_at > now()`;
   return rows[0] ?? null;
 }
 

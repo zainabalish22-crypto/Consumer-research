@@ -155,7 +155,7 @@
   },
   "studio": {
     "title": "Studio",
-    "local": "Saved to your account. Participants' answers are stored securely and only you can see them.",
+    "local": "Saved to your account. Participants' answers are stored securely; only you and the people you share a study with can see them.",
     "home": "Home",
     "studies": "Studies",
     "newForm": "New form",
@@ -628,6 +628,51 @@
       "photo": "Product photo",
       "addProduct": "Add product",
       "addStore": "Add store"
+    },
+    "share": {
+      "button": "Share",
+      "sharedBy": "Shared by {owner}",
+      "role": {
+        "owner": "Owner",
+        "viewer": "Viewer",
+        "editor": "Editor"
+      },
+      "viewerNote": "You can view this study and its responses, but not change it.",
+      "editorNote": "You can edit, preview and publish. Only the owner deletes the study or its responses.",
+      "confirmEmail": "Confirm your email before publishing.",
+      "publishFailed": "The study couldn't be published. Check your connection and try again.",
+      "toAccount": "Send the confirmation email again",
+      "title": "Sharing",
+      "hint": "Share this study with a supervisor or co-researcher. Viewers see the study and its responses and can download the data. Editors can also edit, preview and publish. Only you can delete the study or its responses and change who it's shared with.",
+      "loading": "Loading…",
+      "loadFailed": "Sharing couldn't be loaded.",
+      "email": "Their email",
+      "roleLabel": "Role",
+      "roleFor": "Role for {email}",
+      "invite": "Share",
+      "added": "{email} has an account and now has access.",
+      "addedEmailed": "{email} now has access, and we've emailed them.",
+      "invitedEmailed": "We've emailed an invitation to {email}. It lasts 14 days.",
+      "invitedLink": "{email} has no account yet. Send them this invitation link yourself (it lasts 14 days):",
+      "inviteLink": "Invitation link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "linkNote": "They create an account with that same email, then accept. Anyone else who opens the link can't use it.",
+      "remove": "Remove",
+      "confirmRemove": "Remove {email}'s access to this study?",
+      "leave": "Leave",
+      "confirmLeave": "Leave this study? You'll lose access until the owner shares it again.",
+      "pending": "Invited",
+      "cancelInvite": "Cancel",
+      "noMail": "Email isn't set up yet, so invitation links are shown here for you to send.",
+      "errors": {
+        "email": "Enter a valid email address.",
+        "self": "That's your own address.",
+        "confirmEmail": "Confirm your email before sharing.",
+        "role": "Choose a role.",
+        "notFound": "Only the owner can share this study.",
+        "failed": "That didn't work. Try again."
+      }
     }
   },
   "run": {
@@ -1258,7 +1303,6 @@
     "wait": "Please wait…",
     "noAccount": "No account yet?",
     "haveAccount": "Already have an account?",
-    "noReset": "Password reset by email is not available yet, so keep your password somewhere safe.",
     "errors": {
       "email": "Enter a valid email address.",
       "password": "Use a password of at least 10 characters.",
@@ -1266,6 +1310,77 @@
       "wrong": "The email or password is incorrect.",
       "locked": "Too many attempts. Wait 15 minutes and try again.",
       "failed": "Something went wrong on our side. Please try again."
+    },
+    "forgotLink": "Forgot your password?",
+    "forgot": {
+      "title": "Reset your password",
+      "intro": "Enter your account's email. We'll send a link to choose a new password.",
+      "send": "Send the link",
+      "sent": "If {email} has an account, a link is on its way. It lasts 1 hour. Check your spam folder if it doesn't arrive.",
+      "unavailable": "Password reset by email isn't available yet. It will be once the platform's email is set up.",
+      "back": "Back to sign in",
+      "errors": {
+        "email": "Enter a valid email address.",
+        "failed": "Something went wrong on our side. Please try again."
+      }
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "intro": "You'll be signed out on every other device.",
+      "password": "New password",
+      "password2": "New password again",
+      "save": "Save and sign in",
+      "expiredTitle": "This link has expired",
+      "expired": "Reset links work once and last 1 hour.",
+      "again": "Ask for a new link",
+      "errors": {
+        "password": "Use a password of at least 10 characters.",
+        "mismatch": "The two passwords don't match.",
+        "expired": "This link has expired or was already used. Ask for a new one.",
+        "failed": "Something went wrong on our side. Please try again."
+      }
+    },
+    "confirm": {
+      "title": "Confirm your email",
+      "done": "Email confirmed",
+      "doneBody": "Thank you. You can now publish and share studies. Studies you were invited to are in your studio.",
+      "failedTitle": "This link didn't work",
+      "failed": "Confirmation links work once and last 7 days. Send a new one from your account page.",
+      "toStudio": "Go to the studio",
+      "toAccount": "Go to your account",
+      "resend": "Send the email again",
+      "resendResult": {
+        "sent": "Sent. Check your inbox and spam folder.",
+        "tooMany": "Several emails were sent in the last hour. Try again later.",
+        "unavailable": "Email isn't available yet.",
+        "failed": "The email couldn't be sent. Try again later."
+      },
+      "banner": "Confirm your email ({email}) to publish and share studies. Use the link we sent you.",
+      "statusConfirmed": "Your email is confirmed.",
+      "statusLater": "Email confirmation will be asked for once the platform's email is set up.",
+      "statusPending": "Your email isn't confirmed yet. You need it to publish and share studies."
+    },
+    "invite": {
+      "title": "Invitation to a study",
+      "invalidTitle": "This invitation isn't valid",
+      "invalid": "It has expired, was cancelled or was already accepted. Ask the researcher for a new one.",
+      "body": "{owner} invited you to the study “{study}”.",
+      "role": {
+        "viewer": "You'll be able to view it and its responses.",
+        "editor": "You'll be able to edit, preview and publish it."
+      },
+      "for": "The invitation is for",
+      "signedOut": "Create a free account with this email, or sign in if you have one. You'll come back here to accept.",
+      "signUp": "Create an account",
+      "signIn": "Sign in",
+      "otherEmail": "You're signed in as {email}. Sign out and sign in with the invited address to accept.",
+      "accept": "Accept and open the study",
+      "errors": {
+        "invalid": "This invitation has expired or was cancelled.",
+        "otherEmail": "This invitation is for another email address.",
+        "signIn": "Sign in first.",
+        "failed": "Something went wrong on our side. Please try again."
+      }
     }
   },
   "assistant": {
@@ -1333,13 +1448,14 @@
     "title": "Your account",
     "name": "Name",
     "email": "Email",
-    "passwordNote": "Password changes and resets by email come once the platform's email is set up.",
+    "passwordNote": "To change your password, use the reset link:",
     "deleteTitle": "Delete your account",
-    "deleteBody": "This permanently deletes your account, all your studies, every response collected, and the images and videos you uploaded. It cannot be undone. Download anything you need first.",
+    "deleteBody": "This permanently deletes your account, all your studies, every response collected, and the images and videos you uploaded. Studies you shared are deleted for everyone you shared them with; studies shared with you stay with their owners. It cannot be undone. Download anything you need first.",
     "deleteConfirm": "Type your email ({email}) to confirm",
     "deleteFailed": "The account could not be deleted. Try again.",
     "deleteButton": "Delete my account permanently",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "passwordLink": "reset my password"
   },
   "coding": {
     "title": "Code answers",
@@ -1400,6 +1516,40 @@
     },
     "linkGoneTitle": "This link isn't active",
     "linkGone": "The researcher has turned this link off or replaced it. Ask them for the current link.",
-    "otherLanguage": "العربية"
+    "otherLanguage": "العربية",
+    "viewerNote": "You can view this study's coding and open the results. Only the owner or an editor can code answers or change the setup."
+  },
+  "email": {
+    "confirm": {
+      "subject": "Confirm your email for Asdaa Lab",
+      "heading": "Confirm your email",
+      "body": "Confirm this address to publish and share studies on Asdaa Lab. The link works once and lasts 7 days.",
+      "button": "Confirm my email",
+      "footer": "If you didn't create an Asdaa Lab account, you can ignore this email."
+    },
+    "reset": {
+      "subject": "Reset your Asdaa Lab password",
+      "heading": "Reset your password",
+      "body": "Someone asked to reset the password for your Asdaa Lab account. Choose a new password with the link below. It works once and lasts 1 hour.",
+      "button": "Choose a new password",
+      "footer": "If you didn't ask for this, ignore this email: your password stays the same."
+    },
+    "shared": {
+      "subject": "A study was shared with you: {study}",
+      "heading": "{from} shared “{study}” with you",
+      "role": {
+        "viewer": "You can view the study and its responses, and download the data.",
+        "editor": "You can edit, preview and publish the study, and see its responses."
+      },
+      "button": "Open the study",
+      "footer": "You received this because a researcher shared a study with this address on Asdaa Lab."
+    },
+    "invite": {
+      "subject": "You're invited to a study: {study}",
+      "heading": "{from} invited you to “{study}”",
+      "body": "Create a free Asdaa Lab account with this address ({email}), or sign in, to accept. The invitation lasts {days} days.",
+      "button": "Accept the invitation",
+      "footer": "If you weren't expecting this, you can ignore this email."
+    }
   }
 }

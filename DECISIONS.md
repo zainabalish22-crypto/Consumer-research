@@ -2,6 +2,17 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-06 · Phase 6: email, password reset and sharing studies
+
+Owner's choices: build before the mailbox exists; confirmation is soft (needed to publish and share); Viewer and Editor roles, the owner alone deletes and manages sharing; invite emails for people without an account, 14 days.
+
+- **Sending** (`src/lib/server/mail.ts`): Microsoft Graph `sendMail` with an app registration (client credentials), because Microsoft is retiring password-based SMTP for Microsoft 365; this is still hello@asdaalab.com on Microsoft 365, as chosen. No new package. Without settings: a local `outbox.log` on a developer's computer; nothing on the hosted site, where `mailEnabled()` is false.
+- **Confirmation required only when email works**, so publishing on the live site keeps working until the settings are added. Existing accounts are asked to confirm then; published studies keep running.
+- **Links** (`src/lib/auth/email.ts`, table `email_tokens`): random, stored as SHA-256, single use; confirm 7 days, reset 1 hour; at most 3 per account per hour. Reset uses the link only on saving (so mail scanners opening it don't spend it), signs out everywhere and confirms the address. The confirm page treats a reopened link as success when the account is confirmed. Link addresses come from `SITE_URL` or www.asdaalab.com, never the request's Host header.
+- **Sharing** (`src/lib/server/sharing.ts`, tables `study_members`, `study_invites`): `roleOf` decides access in `studies.ts` and `coding.ts`; viewers read; editors save, publish, close and code; the owner deletes and shares. Invitations are accepted only by an account with the invited address; an emailed invitation also confirms the address; confirming an address accepts waiting invitations. Without email the owner gets the invitation link to send. Sign-up does not attach invitations by itself (the address isn't proven yet).
+- **Screens:** confirmation reminder in the studio; account page status and reset link; "Forgot your password?"; reset, confirm and invitation pages; Share panel (add, role, remove, cancel, leave); shared studies in the list with owner and role; viewers get every tab with controls switched off and no delete buttons.
+- **Checked** in the browser with two local test accounts: sharing refused before confirming; resend and confirm from the local outbox; invite to a new address → sign up from the invitation → accept → study opens as Viewer with controls off, and saving, publishing, sharing, coding setup and deleting are refused; Arabic forgot/reset flow, the used link then shown as expired; the owner changes the role to Editor; the editor saves, publishes version 2 and sets up coding, while deleting the study or responses has no effect. Production build passes.
+
 ## 2026-12-06 · Phase 5: sentiment from a study's open-ended answers
 
 Owner's choices: positive, neutral and negative labels; the second coder works through a private link; the researcher picks all answers or a random share for the second coder; coding is saved with the study on the server.

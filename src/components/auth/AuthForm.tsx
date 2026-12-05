@@ -54,7 +54,11 @@ export function AuthForm({ mode, next }: { mode: "in" | "up"; next?: string }) {
           {t(mode === "in" ? "signUp" : "signIn")}
         </Link>
       </p>
-      {mode === "up" && <p className="text-xs leading-relaxed text-faint">{t("noReset")}</p>}
+      {mode === "in" && (
+        <Link href="/forgot-password" className="self-start text-sm text-ice underline underline-offset-4 hover:text-photon">
+          {t("forgotLink")}
+        </Link>
+      )}
     </main>
   );
 }
