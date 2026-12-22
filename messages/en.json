@@ -673,7 +673,8 @@
         "notFound": "Only the owner can share this study.",
         "failed": "That didn't work. Try again."
       }
-    }
+    },
+    "agentLink": "Built by the Research Agent · open the project"
   },
   "run": {
     "chooseLanguage": "Choose your language",
@@ -1550,6 +1551,155 @@
       "body": "Create a free Asdaa Lab account with this address ({email}), or sign in, to accept. The invitation lasts {days} days.",
       "button": "Accept the invitation",
       "footer": "If you weren't expecting this, you can ignore this email."
+    }
+  },
+  "agent": {
+    "name": "Asdaa Research Agent",
+    "loading": "Loading the project…",
+    "back": "Studio",
+    "left": "Plan or study",
+    "drafting": "The agent is writing your research plan. This can take a minute or two.",
+    "revising": "The agent is revising the plan…",
+    "building": "The agent is building your study · {n} steps so far",
+    "retry": "Try again",
+    "updated": "Updated {date}",
+    "stages": {
+      "label": "Stages",
+      "plan": "Plan",
+      "build": "Build",
+      "review": "Review"
+    },
+    "plan": {
+      "draft": "Research plan · waiting for your approval",
+      "approved": "Approved research plan",
+      "approve": "Approve the plan and build the study",
+      "approveHint": "Read the plan, edit it or ask the agent for changes. When you approve it, the agent builds the study as a draft in your studio.",
+      "title": "Title",
+      "question": "Research question",
+      "hypotheses": "Hypotheses",
+      "variables": "Variables",
+      "independent": "Independent variables",
+      "dependent": "Dependent variables",
+      "controls": "Controls",
+      "design": "Design",
+      "environment": "Shopping task",
+      "languages": "Study languages",
+      "flow": "Participant flow",
+      "measures": "Measures",
+      "checks": "Checks",
+      "attention": "Attention checks",
+      "manipulation": "Manipulation checks",
+      "sample": "Sample size",
+      "ethics": "Ethics",
+      "open": "For you to decide",
+      "edit": "Edit the plan",
+      "save": "Save the plan",
+      "cancel": "Cancel",
+      "hintHyp": "One per line: H1 | the hypothesis",
+      "hintIv": "One per line: name | level 1, level 2 | between or within",
+      "hintDv": "One per line: name | how it is measured",
+      "hintLines": "One per line",
+      "hintMeasures": "One per line: name | items | response scale",
+      "env": {
+        "none": "None",
+        "shop": "E-commerce simulator",
+        "village": "3D shopping village"
+      },
+      "kind": {
+        "between": "between-subjects",
+        "within": "within-subjects"
+      },
+      "lang": {
+        "en": "English",
+        "ar": "Arabic"
+      }
+    },
+    "review": {
+      "built": "Your study is built",
+      "stopped": "The agent stopped before finishing",
+      "approved": "Build approved",
+      "preview": "Preview as a participant",
+      "open": "Open in the studio",
+      "approve": "Approve the build",
+      "changeHint": "Want something different? Tell the agent on the right, or edit the study yourself in the studio.",
+      "noPublish": "The agent never publishes. When you are ready, publish from the studio.",
+      "toDo": "You still need to"
+    },
+    "steps": {
+      "title": "Agent",
+      "count": "{n} steps",
+      "working": "Working…",
+      "request": "Your request",
+      "plan": "Drafted the research plan",
+      "revised": "Revised the plan",
+      "edited": "You edited the plan",
+      "approved": "You approved the plan",
+      "finished": "Finished the build",
+      "accepted": "You approved the build",
+      "error": "Stopped",
+      "why": "Why:",
+      "errorText": {
+        "declined": "The request was declined by a safety check. Try rewording it.",
+        "studyGone": "The study was deleted, so the build stopped.",
+        "stopped": "The agent stopped without finishing."
+      },
+      "tool": {
+        "view_study": "Checked the study",
+        "set_basics": "Set the name and languages",
+        "add_block": "Added a step",
+        "update_block": "Changed a step",
+        "remove_block": "Removed a step",
+        "add_question": "Added a question",
+        "update_question": "Changed a question",
+        "remove_question": "Removed a question",
+        "set_design": "Set the experimental design",
+        "set_question_variant": "Set wording for a condition",
+        "set_step_conditions": "Limited a step to some conditions",
+        "set_shop": "Set up the shop",
+        "set_village": "Set up the village",
+        "set_settings": "Set the run settings",
+        "finish_build": "Checked the study and finished"
+      }
+    },
+    "tell": {
+      "label": "Tell the agent",
+      "placeholderPlan": "e.g. Add a second brand as a factor",
+      "placeholderBuild": "e.g. Make the trust items a 5-point scale",
+      "wait": "Wait until the agent has finished this step.",
+      "send": "Send"
+    },
+    "errors": {
+      "notFound": "This project was not found.",
+      "failed": "Something went wrong. Try again.",
+      "busy": "The agent is already working on this project.",
+      "ownKey": "This project uses your own key. Add it again in the research assistant (bottom corner).",
+      "badKey": "Your own key was not accepted. Check it in the research assistant.",
+      "notSetUp": "The agent is not switched on yet on this site.",
+      "tooMany": "This project has reached its limit of agent turns. Start a new project or finish the study in the studio.",
+      "declined": "A safety check declined this request. Try rewording it.",
+      "rateLimited": "The agent is busy right now. Trying again…",
+      "state": "That can't be done at this stage.",
+      "bad": "That request wasn't understood.",
+      "limit": "You have started {n} agent projects today, the daily limit. Try again tomorrow or add your own key in the research assistant.",
+      "tooShort": "Describe your question in a sentence or two."
+    },
+    "status": {
+      "drafting": "Writing the plan",
+      "plan": "Plan ready",
+      "building": "Building",
+      "review": "Built · to review",
+      "approved": "Approved"
+    },
+    "start": {
+      "title": "What do you want to find out?",
+      "body": "Describe your research question in Arabic or English. The agent writes a research plan for you to approve, then builds the study in your studio.",
+      "placeholder": "e.g. Does an 'AI-generated' label on an Instagram ad change what young shoppers in Bahrain buy?",
+      "go": "Start with the agent →",
+      "starting": "Starting…",
+      "left": "{n} of {total} new projects left today",
+      "ownKey": "Using your own key",
+      "notReady": "The agent is not switched on yet on this site. You can still build studies yourself below.",
+      "projects": "Your agent projects"
     }
   }
 }

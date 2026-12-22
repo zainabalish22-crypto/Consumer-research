@@ -2,6 +2,16 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-22 · A1: the Asdaa Research Agent (plan and build)
+
+Owner's choices (2026-12-06 and 2026-12-22): a daily cap on the host's key (3 new projects per researcher per day, `AGENT_DAILY_PROJECTS`), researchers may use their own key; the plan is edited in place or changed by asking; projects are saved with the account and the built study links back; the agent may build everything the studio has and never publishes. Screen: two columns (plan or built study; the agent's steps and a "tell the agent" box), a live checklist with what and why, a prompt box at the top of the studio home, and a review with summary, to-do list, preview, open, approve or ask for changes.
+
+- **How it runs:** Claude Opus 5.5 on the Messages API with our own studio tools (`src/lib/agent/tools.ts`). The page drives the work one model turn per request and the conversation is kept in `agent_projects`, so no request runs long and every step appears as it happens. A project lock stops two tabs running the same turn.
+- **Plan:** structured output (a fixed JSON schema), effort high. **Build:** tool use, effort medium; tool errors go back to the agent to fix; `finish_build` refuses until the study has an end step, no empty sections, unique variables and text in every study language.
+- **Limits:** 80 model turns per project (`AGENT_MAX_CALLS`); refused requests fall back to another model on the server (`fallbacks: "default"`).
+- **Honesty rules in the instructions:** no invented references or scales, sample size as a reasoned note, consent text marked for the researcher's approved wording, ethics approval stays with the institution.
+- **Local testing:** `AGENT_FAKE=1` (developer's computer only, never on Vercel) replaces the API with a scripted plan and build, so the whole flow can be tried without a key or cost.
+
 ## 2026-12-06 · Phase 6: email, password reset and sharing studies
 
 Owner's choices: build before the mailbox exists; confirmation is soft (needed to publish and share); Viewer and Editor roles, the owner alone deletes and manages sharing; invite emails for people without an account, 14 days.

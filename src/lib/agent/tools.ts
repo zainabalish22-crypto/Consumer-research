@@ -601,16 +601,21 @@ export function checkStudy(s: Study): string[] {
 }
 
 /** A short detail for the researcher's step list (the tool name is translated on the page). */
-export function stepDetail(name: string, input: unknown): string {
+export function stepDetail(name: string, input: unknown, study?: Study): string {
   const i = isObj(input) ? input : {};
   const t = (v: unknown) => (isObj(v) ? String(v.en ?? v.ar ?? "") : "");
+  // A step is named by its title (in the study's first language), not its id.
+  const block = (id: unknown) => {
+    const b = study?.blocks.find((x) => x.id === id);
+    return b ? t(b.title) || b.type : String(id ?? "");
+  };
   switch (name) {
     case "add_block":
       return [String(i.type ?? ""), t(i.title)].filter(Boolean).join(": ");
     case "update_block":
     case "remove_block":
     case "set_step_conditions":
-      return String(i.block_id ?? "");
+      return block(i.block_id);
     case "add_question":
     case "update_question":
       return [String(i.variable ?? ""), t(i.text)].filter(Boolean).join(": ");

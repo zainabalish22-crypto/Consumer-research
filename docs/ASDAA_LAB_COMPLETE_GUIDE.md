@@ -512,13 +512,16 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 | --- | --- |
 | `DATABASE_URL` | Neon connection (set by the Neon integration) |
 | `BLOB_READ_WRITE_TOKEN` | Media uploads (set by the Blob store) |
-| `ANTHROPIC_API_KEY` | The research assistant (to be added) |
+| `ANTHROPIC_API_KEY` | The research assistant and the Research Agent (to be added) |
 | `ASSISTANT_DAILY_LIMIT` | Optional; default 30 questions per researcher per day |
+| `AGENT_DAILY_PROJECTS` | Optional; default 3 new agent projects per researcher per day |
+| `AGENT_MAX_CALLS` | Optional; default 80 agent turns per project |
+| `AGENT_FAKE` | Developer's computer only: `1` runs the agent with a scripted stand-in, no key needed |
 | `NEXT_PUBLIC_SCENES_LIVE` | Set to `0` to hide the 3D scenes |
 
 ### 17.4 Database tables
 
-`users`, `sessions` (sign-in sessions), `login_attempts`, `studies` (drafts), `study_versions` (published versions), `sessions_run` (participant attempts), `media` (uploads, for deletion), `assistant_usage` (daily limit).
+`users`, `sessions` (sign-in sessions), `login_attempts`, `studies` (drafts), `study_versions` (published versions), `sessions_run` (participant attempts), `media` (uploads, for deletion), `assistant_usage` (daily limit), `agent_projects` (Research Agent projects: plan, steps, conversation), `agent_usage` (the agent's daily limit).
 
 ### 17.5 Server routes
 
@@ -532,6 +535,7 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 | `/api/account` | Delete the account |
 | `/api/auth/me` | Who is signed in |
 | `/api/assistant` | The research assistant |
+| `/api/agent`, `/api/agent/<id>` | Research Agent projects: start, read, edit the plan, advance, ask for changes, approve |
 
 ### 17.6 Running it locally
 
@@ -543,7 +547,9 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 
 **Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; email confirmation, password reset and sharing studies (sending switches on with the mail settings); sentiment analysis (including coding a study's open-ended answers with a second coder) and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
 
-**Planned:** the Asdaa Research Agent (award entry).
+**Built, not yet live:** the Asdaa Research Agent, stage A1 (plan and build), on the `agent-a1` branch; it needs `ANTHROPIC_API_KEY` in Vercel.
+
+**Planned:** agent stages A2–A4; UI/UX stages (theme switch, phone layouts, guided tour first); completing the sentiment tool (Claude labels with researcher review, anonymising, Word write-up) and the network tool (filters and search, community summaries, time slider, write-up). See `docs/LAB_FLOWS.md`.
 
 **Needed from the owner:** create the hello@asdaalab.com mailbox and switch email on (4.3); add `ANTHROPIC_API_KEY` in Vercel.
 
@@ -561,6 +567,8 @@ For the Dubai Chamber of Digital Economy's **Create AI Agents Championship**: Co
 4. **After real data:** checks data quality (speeders, straight-lining, failed attention checks), runs the planned analysis, and drafts the methods and results in English and Arabic using only computed numbers.
 
 Nothing is published or excluded without the researcher's approval.
+
+**Using it (A1):** in the studio, type the question in "What do you want to find out?" and press **Start with the agent**. The workspace shows the plan on the left and the agent's steps on the right. Edit the plan or tell the agent what to change, then **Approve the plan**. The agent builds a draft study step by step, each with a line on why. When it finishes, read the summary and the to-do list, preview it as a participant or open it in the studio, then **Approve the build** or ask for changes. The study's editor links back to its project. Each researcher can start 3 projects a day on the site's key, or more with their own key (added in the research assistant).
 
 ---
 

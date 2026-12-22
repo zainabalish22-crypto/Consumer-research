@@ -167,6 +167,35 @@ async function migrate(run: Runner) {
       unique (study_id, email)
     )`,
     `create index if not exists study_invites_email on study_invites(email)`,
+    // Research Agent projects: the plan, the steps shown to the researcher, and the build conversation.
+    `create table if not exists agent_projects (
+      id text primary key,
+      owner_id text not null references users(id) on delete cascade,
+      study_id text references studies(id) on delete set null,
+      title text not null default '',
+      request text not null,
+      status text not null,
+      plan jsonb,
+      result jsonb,
+      steps jsonb not null default '[]',
+      messages jsonb not null default '[]',
+      pending text,
+      own_key boolean not null default false,
+      calls int not null default 0,
+      input_tokens bigint not null default 0,
+      output_tokens bigint not null default 0,
+      busy_until timestamptz,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`,
+    `create index if not exists agent_projects_owner on agent_projects(owner_id, updated_at)`,
+    // New agent projects started on the host's key, per researcher per day, for the daily cap.
+    `create table if not exists agent_usage (
+      user_id text not null references users(id) on delete cascade,
+      day date not null,
+      projects int not null default 0,
+      primary key (user_id, day)
+    )`,
   ];
   for (const s of statements) await run(s, []);
 }
