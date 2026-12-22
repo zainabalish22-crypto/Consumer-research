@@ -65,6 +65,9 @@ For the Dubai Chamber of Digital Economy's **Create AI Agents Championship**: Co
 
 **Build stages:** A1 workspace + plan + build (tools on the studio); A2 simulated pilot; A3 data quality, analysis and drafts; A4 application kit (English pitch deck, demo video script, written answers). The owner registers on the challenge platform themselves. **Order (owner, 2026-11-27): complete the portal (phases 2–6) first, then the award stages A1–A4.**
 
+- A1 answers (owner, 2026-12-06): **daily cap on the owner's key** (default 3 new agent projects per researcher per day, a setting; each covers its plan, revisions and build), researchers may add their own key for more. The plan can be **edited in place or changed by asking** the agent. Projects are **saved with the account**, listed in the studio, and the built study links back to its project. The agent may build **everything the studio has** (welcome, consent, screening, all question types, attention and manipulation checks, experimental design with conditions and quotas, shop or village step when the question needs it, end page, run settings) and never publishes.
+- Working defaults: the agent works by calling studio tools one at a time, each shown as a step (what it did and why); the plan and build each wait for the researcher's approval; the built study is a normal draft the researcher can open in the studio; the plan is written in the language the researcher writes in, and the study's languages are part of the plan; the workspace is English and Arabic like the rest of the site.
+
 ## Build order
 
 1. **Run a real study end to end:** account storage (studies, versions, sessions, media in Vercel Blob), signed-in studio, browser import, publish/versions, participant runner from the server with resume, repeat rule, closing date and manual close, three return links, language by link, unfinished responses, deletion, account deletion. Correct the shop/forms page text that describes the engine as built.
