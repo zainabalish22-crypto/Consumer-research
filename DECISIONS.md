@@ -2,6 +2,16 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-22 · Completing the sentiment and network tools
+
+Owner's choices (popups, 2026-12-22): Claude suggests sentiment labels and the researcher checks them, with kappa; anonymise on upload in both tools; a Word methods-and-results draft in English and Arabic; network additions left to us (search and filters, community summaries, a period slider).
+
+- **Claude labels are coder 1, the researcher's blind sample is coder 2.** This reuses the agreement and disagreement screens unchanged, and makes the check part of the flow rather than optional. The write-up says plainly when the labels were not checked.
+- **Cost control:** a labelling run counts as one of the day's Research Agent projects (same `agent_usage` row) and is capped at 2,000 texts (`LABEL_MAX_ROWS`); the researcher's own key lifts both. Batches of 40 with structured output (effort low); texts are counted before the call so parallel batches cannot pass the cap; failed batches are refunded and retried from the page.
+- **Privacy:** the text column is sent to Anthropic only after the researcher ticks a permission box; Asdaa Lab stores counts only (`label_runs`). The on-device wording on every tool page now names this exception.
+- **Word files without a library:** a small writer on the existing zip code (`src/lib/tools/docx.ts`), APA formats (no leading zero for bounded statistics, p < .001), right to left for Arabic. Arabic sentences avoid number–noun agreement ("بلغ عدد … N") so they read correctly for any count.
+- **Network dates** are read year-first only (as in the sentiment tool); day-first dates are ambiguous across countries.
+
 ## 2026-12-22 · A1: the Asdaa Research Agent (plan and build)
 
 Owner's choices (2026-12-06 and 2026-12-22): a daily cap on the host's key (3 new projects per researcher per day, `AGENT_DAILY_PROJECTS`), researchers may use their own key; the plan is edited in place or changed by asking; projects are saved with the account and the built study links back; the agent may build everything the studio has and never publishes. Screen: two columns (plan or built study; the agent's steps and a "tell the agent" box), a live checklist with what and why, a prompt box at the top of the studio home, and a review with summary, to-do list, preview, open, approve or ask for changes.

@@ -1,10 +1,12 @@
 import type { Delimiter, Encoding } from "@/lib/tools/csv";
 import type { SheetOut } from "@/lib/tools/xlsx";
+import type { AnonCounts } from "@/lib/tools/anonymise";
 import type { PresetId } from "./presets";
 import { graphFromTable, type BuildReport, type Graph } from "./graph";
 import { graphFromPosts, type PostKind, type PostMapping, type PostsReport } from "./posts";
 import type { Analysis } from "./measures";
 import type { Communities } from "./louvain";
+import { rowsInPeriod } from "./time";
 
 /**
  * The network being analysed. Like the sentiment dataset it lives only in this page's memory;
@@ -32,6 +34,12 @@ export type NetworkDataset = {
   posts?: { mapping: PostMapping; kind: PostKind };
   /** GEXF and GraphML files: the graph read from the file, with its own report. */
   xml?: { graph: Graph; report: BuildReport };
+  /** Table files: a date column, and the period to look at (days, inclusive). */
+  time?: { column: string; from?: string; to?: string };
+  /** The researcher's own names for communities (community number → name). */
+  names?: Record<number, string>;
+  /** What anonymising replaced, when it was used (table files). */
+  anon?: AnonCounts;
 };
 
 export type Built = { graph: Graph; report?: BuildReport; posts?: PostsReport };
@@ -39,15 +47,16 @@ export type Built = { graph: Graph; report?: BuildReport; posts?: PostsReport };
 /** The graph the current choices give, or null when the columns are not set yet. */
 export function buildGraph(d: NetworkDataset): Built | null {
   if (d.kind === "xml") return d.xml ? { graph: d.xml.graph, report: d.xml.report } : null;
+  const rows = d.time ? rowsInPeriod(d.header, d.rows, d.time.column, d.time.from, d.time.to) : d.rows;
   if (d.preset === "posts") {
     if (!d.posts?.mapping.author) return null;
     if (d.posts.kind === "replies" ? !d.posts.mapping.replyTo : !d.posts.mapping.text) return null;
-    const r = graphFromPosts(d.header, d.rows, d.posts.mapping, d.posts.kind);
+    const r = graphFromPosts(d.header, rows, d.posts.mapping, d.posts.kind);
     return { graph: r.graph, posts: r.report };
   }
   const { source, target } = d.mapping;
   if (!source || !target || source === target) return null;
-  const r = graphFromTable(d.header, d.rows, d.mapping, d.directed);
+  const r = graphFromTable(d.header, rows, d.mapping, d.directed);
   return { graph: r.graph, report: r.report };
 }
 
@@ -62,6 +71,14 @@ export function setNetwork(d: NetworkDataset | null) {
   current = d;
   result = null;
   positions = null;
+}
+
+/** A change that leaves the graph as it is (such as community names): keeps the measures and layout. */
+export function updateKeeping(d: NetworkDataset) {
+  const prev = current;
+  current = d;
+  if (result && result.for === prev) result = { for: d, value: result.value };
+  if (positions && positions.for === prev) positions = { ...positions, for: d };
 }
 
 /** The measures and communities for the current network, once worked out. */

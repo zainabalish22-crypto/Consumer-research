@@ -189,6 +189,17 @@ async function migrate(run: Runner) {
       updated_at timestamptz not null default now()
     )`,
     `create index if not exists agent_projects_owner on agent_projects(owner_id, updated_at)`,
+    // Sentiment labelling runs with Claude: how many answers each run may label, and has labelled.
+    `create table if not exists label_runs (
+      id text primary key,
+      user_id text not null references users(id) on delete cascade,
+      allowed int not null,
+      used int not null default 0,
+      own_key boolean not null default false,
+      input_tokens bigint not null default 0,
+      output_tokens bigint not null default 0,
+      created_at timestamptz not null default now()
+    )`,
     // New agent projects started on the host's key, per researcher per day, for the daily cap.
     `create table if not exists agent_usage (
       user_id text not null references users(id) on delete cascade,

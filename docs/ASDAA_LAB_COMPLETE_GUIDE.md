@@ -44,7 +44,7 @@ It brings five tools together:
 | 3D shopping village | Participants walk through a realistic place, visit stores and buy | Live (scenes and the village as a study step) |
 | E-commerce simulator | A realistic online shop with a simulated checkout | Live |
 | Forms | Questionnaires, consent, screening, stimuli | Live |
-| Sentiment analysis | Summarise and compare texts the researcher has labelled | Live |
+| Sentiment analysis | Summarise and compare labelled texts; Claude can suggest labels for the researcher to check | Live (Claude labels on the `tools-complete` branch) |
 | Social network analysis | Explore who is connected to whom | Live |
 
 A researcher can use each tool on its own, or combine the study tools (forms, e-commerce simulator, village) into **one study shared through one link**, with an **experimental engine** that assigns participants to conditions.
@@ -59,7 +59,7 @@ A researcher can use each tool on its own, or combine the study tools (forms, e-
 - **Bilingual by design.** Every screen exists in Arabic and English; Arabic uses right-to-left layout and Arabic fonts (Noto Kufi Arabic, IBM Plex Sans Arabic).
 - **Behaviour, not just opinions.** Studies record actions (walking up to a store, going in, viewing a product, adding to a basket, buying) with timings.
 - **Researchers control their data.** Participant data is stored in the researcher's account, is visible only to them, and is never used for advertising. Analysis files are processed on the researcher's own device.
-- **Plain language and honest limits.** Results explain how each figure was calculated; tools say what they cannot do (e.g. the sentiment tool does not classify texts automatically).
+- **Plain language and honest limits.** Results explain how each figure was calculated; tools say what they cannot do (e.g. labels Claude suggests must be checked by the researcher on a blind sample before they are reported).
 - **AI is optional and supervised.** The assistant suggests; it never changes a study on its own.
 
 ---
@@ -387,7 +387,7 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
 
 ## 13. Sentiment analysis tool
 
-**Status: Live.** It **summarises and compares labels the researcher has already assigned**; it does not classify texts automatically.
+**Status: Live.** It **summarises and compares sentiment labels**: the researcher's own, or labels **Claude suggests and the researcher checks** on a blind random sample (on the `tools-complete` branch).
 
 ### 13.1 Steps
 
@@ -396,18 +396,19 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
    - a CSV, TSV, TXT or Excel (.xlsx) file up to 50 MB (for a workbook, the first sheet with a table, with a sheet picker); the encoding (UTF-8, UTF-16, Windows-1256) and separator (comma, semicolon, tab) are detected; damaged rows are listed by line, not silently dropped; empty rows are skipped;
    - **match the columns:** text and label (required); optional second coder's label, account, category, language, dialect or country, date;
    - **labels** are recognised in Arabic and English words (positive/إيجابي…) or numbers from −1 to 1; unrecognised values are listed so the researcher maps them or leaves them out;
-   - **anonymise accounts:** names are replaced with codes (A001…), and a private key file is saved to the researcher's device;
+   - **anonymise:** account names and @mentions are replaced with codes (A001…; the same account always gets the same code), emails and phone numbers in the text are removed, and a private key file is saved to the researcher's device;
+   - **labels from Claude** (files with text but no labels): after the researcher confirms they may send the texts to an outside service, Claude (Opus 5.5) suggests positive, neutral or negative for each text, in batches of 40, into a `claude_label` column. One run uses one of the day's Research Agent projects and labels up to 2,000 texts (`LABEL_MAX_ROWS`); with the researcher's own key it uses none and labels up to 20,000. Then **Check Claude's labels**: the researcher labels a random sample (25 to 200) without seeing Claude's labels, into `your_label`, which counts as the second coder. Agreement and the disagreements to settle follow as usual. Texts are not kept by Asdaa Lab; only counts are stored (`label_runs`);
    - a sample file and a blank template are available.
 3. **Results:**
    - counts and shares of positive, neutral, negative, and **net sentiment** (−1 to +1);
    - **comparisons between groups** with a chi-square test and Cramér's V, warnings for small groups and unreliable tests;
    - **change over time** (day, week or month);
-   - **coder agreement** (when a second coder's labels exist): percent agreement and **Krippendorff's alpha** with a plain reading, and a **list of disagreements** where the researcher chooses the final label (the counts update).
-4. **Export:** one **Excel workbook** with everything, or separately: the final data (one row per uploaded row, with both coders' labels, the final label and its source), a summary (figures, group tables, tests), and a **method note** in plain language for a methods chapter.
+   - **coder agreement** (when a second coder's labels exist, or the blind check of Claude's labels): percent agreement, **Krippendorff's alpha** with a plain reading and **Cohen's kappa**, and a **list of disagreements** where the researcher chooses the final label (the counts update).
+4. **Export:** one **Excel workbook** with everything, or separately: the final data (one row per uploaded row, with both coders' labels, the final label and its source), a summary (figures, group tables, tests), and a **method note** in plain language for a methods chapter. **Methods and results draft:** a Word file in English or Arabic (right to left), APA style: data, coding (with the agreement figures), analysis, results with χ² tests, tables, and gaps in [brackets] for what only the researcher knows.
 
 ### 13.2 Privacy
 
-The file is read and analysed in the researcher's browser and is not uploaded; it is gone when the page is closed.
+The file is read and analysed in the researcher's browser and is not uploaded; it is gone when the page is closed. The one exception is labelling with Claude, which sends the text column to Anthropic after the researcher agrees.
 
 ### 13.3 From a study's answers: the coding screen
 
@@ -422,19 +423,21 @@ Labels are stored with the study (tables `coding` and `coding_labels`) and are d
 
 ### 13.4 Planned
 
-Automatic classification, only after it is tested against human-coded samples per language and dialect.
+Published accuracy of Claude's labels per language and dialect, from human-coded samples.
 
 ---
 
 ## 14. Social network analysis tool
 
-**Status: Live.** Everything is computed in the researcher's browser; nothing is uploaded.
+**Status: Live.** Everything is computed in the researcher's browser; nothing is uploaded. (Anonymising, the period filter, search and community names are on the `tools-complete` branch.)
 
 ### 14.1 Upload
 
 - Edge lists as **CSV, TSV, TXT or Excel (.xlsx)**, and **GEXF** and **GraphML** files. For an Excel workbook the first sheet with a table is read and the researcher can pick another sheet.
 - **Import presets:** generic edge list, Gephi edge table, 4CAT or Communalytic export (flagged as not yet checked against real exports), and **table of posts**.
 - Edge lists: choose the **source**, **target** and optional **weight** columns, and whether ties are **directed** or **undirected**.
+- **Date column** (optional, edge lists and posts): year-first dates with or without a time, or Unix timestamps; 03/04/2026 is not read because it means different days in different countries.
+- **Anonymise** (table files): account columns and @mentions become codes (A001…), emails and phone numbers in the text are removed, and the key file is downloaded.
 - **Checks:** rows with a blank end are left out; self-loops are kept and counted; repeated ties are merged with their weights added; blank or non-numeric weights count as 1; rows with the wrong number of cells are listed by line.
 - Samples: an edge list and a table of posts (invented accounts, Arabic and English).
 
@@ -454,8 +457,9 @@ Every account that posted is a node, even with no ties. Arabic handles and hasht
 ### 14.3 Results
 
 - **The whole network:** nodes, ties, density, average degree, connected components and the largest one, strongly connected components and reciprocity (directed), average clustering, transitivity, diameter, average path length, number of communities and modularity.
-- **Graph:** drawn on screen with a ForceAtlas2-style layout (seeded, so the same file gives the same picture). Colour = community (eight colours, then grey for smaller ones); size = degree, betweenness, closeness or PageRank (researcher's choice); labels for none or the largest 10/30/100; filter by community and minimum degree; drag, zoom, move nodes, point at a node for its figures, select it to show its ties. **PNG and SVG** downloads on a white background with a legend.
-- **Communities:** Louvain method (resolution 1, weighted, undirected view, fixed order), numbered by size, with ties inside, ties to other communities and best-connected nodes.
+- **Graph:** drawn on screen with a ForceAtlas2-style layout (seeded, so the same file gives the same picture). Colour = community (eight colours, then grey for smaller ones); size = degree, betweenness, closeness or PageRank (researcher's choice); labels for none or the largest 10/30/100; filter by community, minimum degree and the largest N nodes; **find an account or hashtag** (it is selected, its ties shown and the view centred on it); drag, zoom, move nodes, point at a node for its figures, select it to show its ties. **PNG and SVG** downloads on a white background with a legend.
+- **Period** (files with a date column): two sliders over the days in the file; the network is rebuilt from the rows in that period so its figures can be compared with another period's.
+- **Communities:** Louvain method (resolution 1, weighted, undirected view, fixed order), numbered by size, with ties inside, ties to other communities, best-connected nodes, the **top hashtags** of their accounts' posts (tables of posts), and a **name** the researcher can give each one (used in the legend and exports).
 - **Measures for each node:** degree (in/out), weighted degree, betweenness, closeness, PageRank, clustering; sortable and searchable.
 - Definitions follow **NetworkX** (checked against its published values for Zachary's karate club). Up to **5,000 nodes** every figure is exact; above that betweenness, diameter and average path length are estimated from 1,000 sampled nodes and closeness is not calculated, and the page says so. The work runs in a background worker so the page stays responsive.
 
@@ -463,6 +467,7 @@ Every account that posted is a node, even with no ties. Arabic handles and hasht
 
 - **Excel workbook:** sheets `nodes` (measures, community, component), `ties` (with each end's community), `communities`, `network` (whole-network figures) and a method note (right-to-left in Arabic).
 - **CSV** files for nodes and ties; a **GEXF** file for Gephi with the measures, communities, colours and layout; the graph as **PNG** or **SVG**; and the **method note** (Markdown) on its own: data, measures, results in brief and cautions.
+- **Methods and results draft:** a Word file in English or Arabic, APA style: data, measures (with the four references for the methods used), results, three tables (network measures, communities, the 10 nodes with the most ties) and the graph as Figure 1.
 
 ---
 
@@ -516,12 +521,13 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 | `ASSISTANT_DAILY_LIMIT` | Optional; default 30 questions per researcher per day |
 | `AGENT_DAILY_PROJECTS` | Optional; default 3 new agent projects per researcher per day |
 | `AGENT_MAX_CALLS` | Optional; default 80 agent turns per project |
-| `AGENT_FAKE` | Developer's computer only: `1` runs the agent with a scripted stand-in, no key needed |
+| `LABEL_MAX_ROWS` | Optional; default 2,000 texts per Claude labelling run on the site's key |
+| `AGENT_FAKE` | Developer's computer only: `1` runs the agent (and sentiment labelling, with a word list) with a stand-in, no key needed |
 | `NEXT_PUBLIC_SCENES_LIVE` | Set to `0` to hide the 3D scenes |
 
 ### 17.4 Database tables
 
-`users`, `sessions` (sign-in sessions), `login_attempts`, `studies` (drafts), `study_versions` (published versions), `sessions_run` (participant attempts), `media` (uploads, for deletion), `assistant_usage` (daily limit), `agent_projects` (Research Agent projects: plan, steps, conversation), `agent_usage` (the agent's daily limit).
+`users`, `sessions` (sign-in sessions), `login_attempts`, `studies` (drafts), `study_versions` (published versions), `sessions_run` (participant attempts), `media` (uploads, for deletion), `assistant_usage` (daily limit), `agent_projects` (Research Agent projects: plan, steps, conversation), `agent_usage` (the agent's daily limit, shared with Claude labelling), `label_runs` (Claude labelling runs: counts only, never the texts).
 
 ### 17.5 Server routes
 
@@ -536,6 +542,7 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 | `/api/auth/me` | Who is signed in |
 | `/api/assistant` | The research assistant |
 | `/api/agent`, `/api/agent/<id>` | Research Agent projects: start, read, edit the plan, advance, ask for changes, approve |
+| `/api/tools/label` | Sentiment labels from Claude: start a run, then label batches of 40 |
 
 ### 17.6 Running it locally
 
@@ -547,9 +554,9 @@ Next.js 15 (React 19, TypeScript), Tailwind CSS, next-intl (Arabic/English), thr
 
 **Live:** homepage and About page; accounts and account deletion; studio with account storage, import, media uploads, versions, run settings and previews; forms; e-commerce simulator; experimental engine; responses and data files; email confirmation, password reset and sharing studies (sending switches on with the mail settings); sentiment analysis (including coding a study's open-ended answers with a second coder) and social network analysis (with Excel files); the 3D village as a study step and the scenes as demos.
 
-**Built, not yet live:** the Asdaa Research Agent, stage A1 (plan and build), on the `agent-a1` branch; it needs `ANTHROPIC_API_KEY` in Vercel.
+**Built, not yet live:** the Asdaa Research Agent, stage A1 (plan and build), on the `agent-a1` branch; the completed analysis tools (sentiment: Claude labels with a blind check, Cohen's kappa; both: anonymise, Word methods-and-results drafts; network: search, largest-N filter, community names and hashtags, period) on the `tools-complete` branch, which builds on `agent-a1`. Claude features need `ANTHROPIC_API_KEY` in Vercel.
 
-**Planned:** agent stages A2–A4; UI/UX stages (theme switch, phone layouts, guided tour first); completing the sentiment tool (Claude labels with researcher review, anonymising, Word write-up) and the network tool (filters and search, community summaries, time slider, write-up). See `docs/LAB_FLOWS.md`.
+**Planned:** agent stages A2–A4; UI/UX stages (theme switch, phone layouts, guided tour first); checking the 4CAT and Communalytic imports against real export files. See `docs/LAB_FLOWS.md`.
 
 **Needed from the owner:** create the hello@asdaalab.com mailbox and switch email on (4.3); add `ANTHROPIC_API_KEY` in Vercel.
 

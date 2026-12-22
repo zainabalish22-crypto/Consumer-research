@@ -3,7 +3,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { communityRows, edgeRows, gexf, graphSvg, nodeRows, summaryRows } from "@/lib/network/exporter";
+import { communityHashtags, communityInfo, communityRows, edgeRows, gexf, graphSvg, nodeRows, summaryRows } from "@/lib/network/exporter";
+import { networkWriteup } from "@/lib/network/writeup";
+import { DOCX_TYPE, writeDocx } from "@/lib/tools/docx";
 import { ForceLayout } from "@/lib/network/layout";
 import { buildGraph, getNetwork, getPositions, setPositions, type NetworkDataset, type NetworkResult } from "@/lib/network/session";
 import { toCsv } from "@/lib/tools/csv";
@@ -77,7 +79,7 @@ export function NetworkExport() {
       const bytes = writeXlsx([
         { name: "nodes", rows: nodeRows(res) },
         { name: "ties", rows: edgeRows(res) },
-        { name: "communities", rows: communityRows(res) },
+        { name: "communities", rows: communityRows(res, data) },
         { name: "network", rows: summaryRows(res) },
         { name: t("noteSheet"), rows: noteRows(note()), rtl: locale === "ar", widths: [120] },
       ]);
@@ -92,14 +94,53 @@ export function NetworkExport() {
   const picture = (kind: "png" | "svg") =>
     run(async () => {
       const p = positions();
-      const svg = graphSvg(res, { x: p.x, y: p.y, sizeBy: "degree", labels: 10 }, 1600, 1200, { title: tr("legendTitle"), other: tr("otherCommunities"), community: (c) => tr("communityN", { n: c }) });
+      const svg = graphSvg(res, { x: p.x, y: p.y, sizeBy: "degree", labels: 10 }, 1600, 1200, { title: tr("legendTitle"), other: tr("otherCommunities"), community: (c) => data.names?.[c]?.trim() || tr("communityN", { n: c }) });
       if (kind === "svg") downloadBlob(`${slug}-network.svg`, new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
       else downloadBlob(`${slug}-network.png`, await svgToPng(svg, 1600, 1200));
     });
   const noteFile = () => run(() => downloadBlob(`${slug}-method-note.md`, new Blob([note()], { type: "text/markdown;charset=utf-8" })));
 
+  async function writeup(lang: "en" | "ar") {
+    if (!res || !data) return;
+    setBusy(true);
+    try {
+      let figure: { png: Uint8Array; width: number; height: number } | undefined;
+      try {
+        const p = positions();
+        const names = lang === "ar" ? { title: "المجتمعات", other: "مجتمعات أصغر", community: (c: number) => data.names?.[c]?.trim() || `المجتمع ${c}` } : { title: "Communities", other: "Smaller communities", community: (c: number) => data.names?.[c]?.trim() || `Community ${c}` };
+        const svg = graphSvg(res, { x: p.x, y: p.y, sizeBy: "degree", labels: 10 }, 1600, 1200, names);
+        const png = await svgToPng(svg, 1600, 1200, 1);
+        figure = { png: new Uint8Array(await png.arrayBuffer()), width: 1600, height: 1200 };
+      } catch {
+        // Without a picture the draft still has its text and tables.
+      }
+      const built = buildGraph(data);
+      const blocks = networkWriteup({ data, res, info: communityInfo(res), tags: communityHashtags(data, res), posts: built?.posts, figure, when: new Date().toISOString().slice(0, 10) }, lang);
+      downloadBlob(`${slug}-methods-results-${lang}.docx`, new Blob([writeDocx({ rtl: lang === "ar", lang, blocks }) as BlobPart], { type: DOCX_TYPE }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      <section className={panel} aria-labelledby="doc-h">
+        <div className="flex flex-col gap-1">
+          <h2 id="doc-h" className={h2}>
+            {t("writeupTitle")}
+          </h2>
+          <p className="max-w-3xl text-sm leading-relaxed text-dim">{t("writeupHint")}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={busy} onClick={() => writeup("en")} className={secondary}>
+            {t("writeupEn")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => writeup("ar")} className={secondary}>
+            {t("writeupAr")}
+          </button>
+        </div>
+      </section>
+
       <section className={panel} aria-labelledby="xl-h">
         <div className="flex flex-col gap-1">
           <h2 id="xl-h" className={h2}>

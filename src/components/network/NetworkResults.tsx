@@ -3,10 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { colourOf, communityInfo } from "@/lib/network/exporter";
+import { colourOf, communityHashtags, communityInfo } from "@/lib/network/exporter";
 import { EXACT_LIMIT } from "@/lib/network/measures";
-import { buildGraph, getNetwork, getResult, setResult, type NetworkDataset, type NetworkResult } from "@/lib/network/session";
+import { buildGraph, getNetwork, getResult, setNetwork, setResult, updateKeeping, type NetworkDataset, type NetworkResult } from "@/lib/network/session";
 import { DEFAULT_VIEW, NetworkGraph, type GraphView } from "./NetworkGraph";
+import { PeriodPanel } from "./PeriodPanel";
 
 const panel = "flex flex-col gap-4 rounded-lg border border-line-2 bg-carbon p-6";
 const h2 = "font-display text-xl";
@@ -24,6 +25,7 @@ export function useNetworkResult(data: NetworkDataset | null | undefined) {
     if (cached) return setRes(cached);
     const built = buildGraph(data);
     if (!built) return;
+    setRes(null);
     const worker = new Worker(new URL("../../lib/network/analysis.worker.ts", import.meta.url));
     worker.onmessage = (e: MessageEvent<{ ok: boolean; value: NetworkResult }>) => {
       if (e.data.ok) {
@@ -117,6 +119,12 @@ export function NetworkResults() {
     [t("sum.modularity"), f(res.communities.modularity, 3)],
   ];
   const info = communityInfo(res);
+  const tags = communityHashtags(data, res);
+  const rename = (c: number, name: string) => {
+    const next = { ...data, names: { ...data.names, [c]: name } };
+    updateKeeping(next);
+    setData(next);
+  };
   const cols: SortKey[] = ["label", "community", "degree", ...(directed ? (["inDegree", "outDegree"] as SortKey[]) : []), "strength", "betweenness", ...(s.estimated ? [] : (["closeness"] as SortKey[])), "pagerank", "clustering"];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
@@ -124,6 +132,8 @@ export function NetworkResults() {
 
   return (
     <div className="flex flex-col gap-4">
+      {data.time && <PeriodPanel data={data} onApply={(next) => (setNetwork(next), setData(next))} />}
+
       <section className={panel} aria-labelledby="sum-h">
         <h2 id="sum-h" className={h2}>
           {t("summaryTitle")}
@@ -166,10 +176,12 @@ export function NetworkResults() {
             <thead className="bg-steel font-mono text-xs text-mist">
               <tr>
                 <th scope="col" className="px-3 py-2 text-start font-normal">{t("col.community")}</th>
+                <th scope="col" className="px-3 py-2 text-start font-normal">{t("col.name")}</th>
                 <th scope="col" className="px-3 py-2 text-end font-normal">{t("col.nodes")}</th>
                 <th scope="col" className="px-3 py-2 text-end font-normal">{t("col.inside")}</th>
                 <th scope="col" className="px-3 py-2 text-end font-normal">{t("col.outside")}</th>
                 <th scope="col" className="px-3 py-2 text-start font-normal">{t("col.top")}</th>
+                {tags.size > 0 && <th scope="col" className="px-3 py-2 text-start font-normal">{t("col.hashtags")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -181,12 +193,28 @@ export function NetworkResults() {
                       {t("communityN", { n: c.id })}
                     </span>
                   </td>
+                  <td className="px-3 py-1.5">
+                    <input
+                      value={data.names?.[c.id] ?? ""}
+                      onChange={(e) => rename(c.id, e.target.value)}
+                      maxLength={60}
+                      dir="auto"
+                      aria-label={t("nameFor", { n: c.id })}
+                      placeholder={t("namePlaceholder")}
+                      className="min-h-10 w-40 rounded-md border border-line-2 bg-void px-2 text-sm text-photon focus:border-ice focus:outline-none"
+                    />
+                  </td>
                   <td className="px-3 py-2 text-end" dir="ltr">
                     {c.size} <span className="text-faint">({Math.round(c.share * 100)}%)</span>
                   </td>
                   <td className="px-3 py-2 text-end" dir="ltr">{c.inside}</td>
                   <td className="px-3 py-2 text-end" dir="ltr">{c.outside}</td>
                   <td className="px-3 py-2" dir="auto">{c.top.join(" · ")}</td>
+                  {tags.size > 0 && (
+                    <td className="px-3 py-2" dir="auto">
+                      {(tags.get(c.id) ?? []).join(" · ") || "–"}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

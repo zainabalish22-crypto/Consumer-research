@@ -1,11 +1,13 @@
 "use client";
 
+import { AnonymisePanel } from "@/components/tools/AnonymisePanel";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { graphFromXml } from "@/lib/network/graph";
 import { HASHTAG_LIMIT, POST_KINDS, guessPostMapping, type PostKind } from "@/lib/network/posts";
-import { guessMapping, PRESET_IDS, type PresetId } from "@/lib/network/presets";
+import { guessColumn, guessMapping, PRESET_IDS, type PresetId } from "@/lib/network/presets";
+import { DATE_NAMES } from "@/lib/network/time";
 import { sampleEdgesCsv, samplePostsCsv } from "@/lib/network/sample";
 import { buildGraph, getNetwork, setNetwork, type NetworkDataset } from "@/lib/network/session";
 import { decodeBytes, parseCsv, type Encoding, type ParsedCsv } from "@/lib/tools/csv";
@@ -47,6 +49,7 @@ export function NetworkUpload() {
     setError(null);
     const mapping = guessMapping(parsed.header);
     const postMapping = guessPostMapping(parsed.header);
+    const dateCol = guessColumn(parsed.header, DATE_NAMES);
     // A file with an author and a text column, and no source and target, is a table of posts.
     const looksLikePosts = !!postMapping.author && !!postMapping.text && !(mapping.source && mapping.target);
     update({
@@ -64,6 +67,7 @@ export function NetworkUpload() {
       mapping,
       directed: false,
       posts: { mapping: postMapping, kind: postMapping.replyTo && !postMapping.text ? "replies" : "mentions" },
+      time: dateCol ? { column: dateCol } : undefined,
     });
   }
 
@@ -157,6 +161,7 @@ export function NetworkUpload() {
   const postsReport = built?.posts ?? null;
   const setMap = (role: "source" | "target" | "weight", column: string) => update({ ...data, mapping: { ...data.mapping, [role]: column || undefined } });
   const posts = data.posts ?? { mapping: {}, kind: "mentions" as PostKind };
+  const setDate = (column: string) => update({ ...data, time: column ? { column } : undefined });
   const setPosts = (p: Partial<typeof posts>) => update({ ...data, posts: { ...posts, ...p } });
   const same = isTable && !isPosts && !!data.mapping.source && data.mapping.source === data.mapping.target;
   const ready = !!graph && graph.edges.length > 0 && !same;
@@ -271,10 +276,11 @@ export function NetworkUpload() {
             </h2>
             <p className="text-sm text-dim">{t("columnsHint")}</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(["source", "target", "weight"] as const).map((role) => (
               <div key={role}>{columnSelect(data.mapping[role], (v) => setMap(role, v), t(`col.${role}`), role !== "weight")}</div>
             ))}
+            {columnSelect(data.time?.column, setDate, t("col.date"), false)}
           </div>
           {same && (
             <p role="alert" className="text-sm text-danger">
@@ -303,10 +309,11 @@ export function NetworkUpload() {
             </h2>
             <p className="text-sm text-dim">{t("postsHint")}</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {columnSelect(posts.mapping.author, (v) => setPosts({ mapping: { ...posts.mapping, author: v || undefined } }), t("postCol.author"), true)}
             {columnSelect(posts.mapping.text, (v) => setPosts({ mapping: { ...posts.mapping, text: v || undefined } }), t("postCol.text"), posts.kind !== "replies")}
             {columnSelect(posts.mapping.replyTo, (v) => setPosts({ mapping: { ...posts.mapping, replyTo: v || undefined } }), t("postCol.replyTo"), posts.kind === "replies")}
+            {columnSelect(data.time?.column, setDate, t("col.date"), false)}
           </div>
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-1 text-[13px] font-medium text-mist">{t("postKindTitle")}</legend>
@@ -367,6 +374,18 @@ export function NetworkUpload() {
             </ul>
           )}
         </section>
+      )}
+
+      {/* Anonymise (table files) */}
+      {data.kind === "table" && (
+        <AnonymisePanel
+          header={data.header}
+          rows={data.rows}
+          accountCols={(data.preset === "posts" ? [data.posts?.mapping.author, data.posts?.mapping.replyTo] : [data.mapping.source, data.mapping.target]).filter((c): c is string => !!c)}
+          textCols={data.preset === "posts" && data.posts?.mapping.text ? [data.posts.mapping.text] : []}
+          done={data.anon ?? null}
+          onDone={(rows, counts) => update({ ...data, rows, anon: counts })}
+        />
       )}
 
       {/* Preview */}

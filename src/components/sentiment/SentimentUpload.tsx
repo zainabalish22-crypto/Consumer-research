@@ -6,7 +6,9 @@ import { useRouter } from "@/i18n/navigation";
 import { fold, guessColumns, readLabel, unreadValues, type Sentiment } from "@/lib/sentiment/normalize";
 import { sampleCsv, templateCsv } from "@/lib/sentiment/sample";
 import { COLUMN_ROLES, getDataset, setDataset, type ColumnRole, type SentimentDataset } from "@/lib/sentiment/session";
-import { parseCsv, toCsv, type ParsedCsv } from "@/lib/tools/csv";
+import { AnonymisePanel } from "@/components/tools/AnonymisePanel";
+import { ClaudeLabels } from "./ClaudeLabels";
+import { parseCsv, type ParsedCsv } from "@/lib/tools/csv";
 import { isTableName, readTableFile, withSheet, type TableFile } from "@/lib/tools/tableFile";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -39,7 +41,6 @@ export function SentimentUpload() {
   const [error, setError] = useState<FileError | null>(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
-  const [anonMsg, setAnonMsg] = useState(0);
 
   // Coming back from a later step keeps the file that is already in memory.
   useEffect(() => setData(getDataset()), []);
@@ -54,7 +55,6 @@ export function SentimentUpload() {
     if (parsed.headerProblems.duplicates.length) return setError({ code: "duplicateHeader", names: parsed.headerProblems.duplicates.join(", ") });
     if (parsed.rows.length === 0) return setError({ code: "empty" });
     setError(null);
-    setAnonMsg(0);
     update({ fileName, encoding, delimiter: parsed.delimiter, header: parsed.header, rows: parsed.rows, badRows: parsed.badRows, emptyRows: parsed.emptyRows, mapping: guessColumns(parsed.header), custom: [], resolved: [], anonymised: 0, sheet: excel?.sheet, sheets: excel?.sheets });
   }
 
@@ -154,24 +154,6 @@ export function SentimentUpload() {
   const ready = !!m.text && !!m.label && !same && !!stats && stats.read > 0;
   const custom = new Map(data.custom);
 
-  function anonymise() {
-    if (!data || !m.account) return;
-    const col = data.header.indexOf(m.account);
-    const codes = new Map<string, string>();
-    const width = Math.max(3, String(new Set(data.rows.map((r) => r[col])).size).length);
-    const rows = data.rows.map((r) => {
-      const name = r[col];
-      if (!name) return r;
-      if (!codes.has(name)) codes.set(name, `A${String(codes.size + 1).padStart(width, "0")}`);
-      const copy = [...r];
-      copy[col] = codes.get(name)!;
-      return copy;
-    });
-    save("account-key-KEEP-PRIVATE.csv", toCsv([["code", "account"], ...[...codes].map(([name, code]) => [code, name])]));
-    update({ ...data, rows, anonymised: codes.size });
-    setAnonMsg(codes.size);
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {/* What was read */}
@@ -267,6 +249,19 @@ export function SentimentUpload() {
         )}
       </section>
 
+      {/* Anonymise */}
+      <AnonymisePanel
+        header={data.header}
+        rows={data.rows}
+        accountCols={m.account ? [m.account] : []}
+        textCols={m.text ? [m.text] : []}
+        done={data.anon ?? (data.anonymised ? { accounts: data.anonymised, mentions: 0, emails: 0, phones: 0 } : null)}
+        onDone={(rows, counts) => update({ ...data, rows, anonymised: counts.accounts, anon: counts })}
+      />
+
+      {/* Labels from Claude, for files without the researcher's own */}
+      <ClaudeLabels data={data} update={update} />
+
       {/* Labels */}
       {stats && !same && (
         <section className={panel} aria-labelledby="labels-h">
@@ -335,24 +330,6 @@ export function SentimentUpload() {
           )}
         </section>
       )}
-
-      {/* Anonymise */}
-      <section className={panel} aria-labelledby="anon-h">
-        <div className="flex flex-col gap-1">
-          <h2 id="anon-h" className={h2}>
-            {t("anonTitle")}
-          </h2>
-          <p className="max-w-3xl text-sm leading-relaxed text-dim">{t("anonHint")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <button type="button" onClick={anonymise} disabled={!m.account || data.anonymised > 0} className="min-h-11 rounded-md border border-line-3 px-4 text-sm font-semibold hover:border-photon disabled:opacity-40">
-            {t("anonButton")}
-          </button>
-          <span role="status" className="text-sm text-mist">
-            {!m.account ? t("anonNeedsColumn") : anonMsg || data.anonymised ? t("anonDone", { n: anonMsg || data.anonymised }) : ""}
-          </span>
-        </div>
-      </section>
 
       {/* Preview */}
       <section className={panel} aria-labelledby="prev-h">

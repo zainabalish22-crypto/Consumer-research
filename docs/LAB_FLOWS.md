@@ -45,6 +45,7 @@ Marketplace or single-brand layout; checkout ends the task; prices, offers, ads,
   - **Anonymise on upload (both tools):** one button replaces usernames, @mentions, emails and phone numbers with codes (A001...) in the browser; the code key downloads separately.
   - **Network additions (owner: "you decide"):** filters and search on the graph (top N, minimum degree, one community; find an account and highlight its links), community summaries (size, most central accounts, top hashtags, researcher-named), and a time slider when posts have dates. Checking the 4CAT and Communalytic imports waits for real sample files from the owner.
   - **Write-up (both tools):** a Word file with a methods paragraph and APA-style results tables, in English and Arabic, using only computed numbers, plus the figures.
+  - **Built (2026-12-22, branch `tools-complete`):** all of the above. How the check works: Claude's labels go in `claude_label` (coder 1); the researcher labels a random sample without seeing them in `your_label` (coder 2), so the existing agreement and disagreement screens apply. The network period filter reads year-first dates and Unix timestamps only, like the sentiment tool. Still waiting: real 4CAT and Communalytic files from the owner.
 
 ## Research assistant
 

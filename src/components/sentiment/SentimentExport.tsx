@@ -3,7 +3,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { buildRecords, summarise } from "@/lib/sentiment/aggregate";
+import { buildRecords, compare, GROUP_KEYS, summarise } from "@/lib/sentiment/aggregate";
+import { sentimentWriteup } from "@/lib/sentiment/writeup";
+import { DOCX_TYPE, writeDocx } from "@/lib/tools/docx";
+import { CHECK_COL } from "./ClaudeLabels";
 import { agreementOf, byRow } from "./SentimentReview";
 import { dataCsv, dataRows, methodNote, summaryCsv, summaryRows, type Strings } from "@/lib/sentiment/exporter";
 import { noteRows, writeXlsx, XLSX_TYPE } from "@/lib/tools/xlsx";
@@ -95,6 +98,31 @@ export function SentimentExport() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const writeup = (lang: "en" | "ar") => {
+    const blocks = sentimentWriteup(
+      {
+        fileName: data.fileName,
+        rows: data.rows.length,
+        total,
+        numeric,
+        leftOut,
+        ag,
+        auto: data.auto ? { model: data.auto.model, labelled: data.auto.labelled, checked: ag?.pairs ?? 0 } : undefined,
+        secondCoder: !!data.mapping.label2 && data.mapping.label2 !== CHECK_COL,
+        resolvedCount: data.resolved.length,
+        comparisons: GROUP_KEYS.filter((k) => data.mapping[k]).map((k) => compare(built.records, k, numeric)),
+        when: new Date().toISOString().slice(0, 10),
+      },
+      lang,
+    );
+    const bytes = writeDocx({ rtl: lang === "ar", lang, blocks });
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: DOCX_TYPE }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}-methods-results-${lang}.docx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const noteFile = () => save(`${slug}-method-note.md`, methodNote(data, total, ag, numeric, strings, when), "text/markdown");
 
   return (
@@ -119,6 +147,18 @@ export function SentimentExport() {
         <button type="button" onClick={noteFile} disabled={built.records.length === 0} className="min-h-12 rounded-md border border-line-3 px-4 font-semibold hover:border-photon disabled:opacity-40">
           {t("btnMethod")}
         </button>
+      </div>
+      <div className="flex flex-col gap-2 border-t border-line-2 pt-4">
+        <h3 className="font-display text-lg">{t("writeupTitle")}</h3>
+        <p className="max-w-3xl text-sm leading-relaxed text-dim">{t("writeupHint")}</p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => writeup("en")} disabled={built.records.length === 0} className="min-h-12 rounded-md border border-line-3 px-4 font-semibold hover:border-photon disabled:opacity-40">
+            {t("writeupEn")}
+          </button>
+          <button type="button" onClick={() => writeup("ar")} disabled={built.records.length === 0} className="min-h-12 rounded-md border border-line-3 px-4 font-semibold hover:border-photon disabled:opacity-40">
+            {t("writeupAr")}
+          </button>
+        </div>
       </div>
       <p className="text-xs leading-relaxed text-faint">{t("exportNote")}</p>
     </section>

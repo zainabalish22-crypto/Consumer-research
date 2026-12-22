@@ -27,7 +27,7 @@ export function AgreementPanel({ ag }: { ag: Agreement }) {
         {t("agreementTitle")}
       </h2>
       <p className="text-sm leading-relaxed text-dim">{t("agreementHint")}</p>
-      <ul className="grid gap-px overflow-hidden rounded-md border border-line-2 bg-line-2 sm:grid-cols-3">
+      <ul className="grid gap-px overflow-hidden rounded-md border border-line-2 bg-line-2 sm:grid-cols-2 lg:grid-cols-4">
         <li className="flex flex-col gap-1 bg-void px-4 py-3">
           <span className="text-xs text-faint">{t("agreementPairs")}</span>
           <span className="font-display text-2xl" dir="ltr">
@@ -46,6 +46,12 @@ export function AgreementPanel({ ag }: { ag: Agreement }) {
             {ag.alpha === null ? "—" : ag.alpha.toFixed(3)}
           </span>
           <span className="text-xs text-mist">{t(`alphaReading.${reading}`)}</span>
+        </li>
+        <li className="flex flex-col gap-1 bg-void px-4 py-3">
+          <span className="text-xs text-faint">Cohen κ</span>
+          <span className="font-display text-2xl" dir="ltr">
+            {ag.kappa === null ? "—" : ag.kappa.toFixed(3)}
+          </span>
         </li>
       </ul>
       {ag.alpha === null && <p className="text-sm text-warn">{t("agreementNone")}</p>}

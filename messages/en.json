@@ -792,7 +792,7 @@
     "notYet": "This step is not built yet.",
     "notYetBody": "The page template is in place. This step is built in the next stage, after you have reviewed the shared structure.",
     "signInNote": "The upload, results and export steps open after you sign in.",
-    "onDevice": "Your file is analysed on your own device. It is not sent to a server, and it is not kept after you close the page unless you choose to save it.",
+    "onDevice": "Your file is analysed on your own device. It is not sent to a server, and it is not kept after you close the page unless you choose to save it. The one exception is labelling with Claude in the sentiment tool, which sends the texts to Anthropic only after you agree.",
     "privacyLink": "How to anonymise accounts before uploading",
     "village": {
       "name": "Shopping village",
@@ -815,7 +815,7 @@
       "get2": "For the whole network: density, clustering, number of connected components and diameter.",
       "get3": "Communities found with the Louvain method, coloured automatically.",
       "get4": "An interactive network you can drag, zoom and filter, coloured by community and sized by the measure you choose, saved as PNG or SVG.",
-      "get5": "Excel, CSV and Gephi files, and a short method note that explains the measures, the settings and the usual cautions, ready to adapt for a methods chapter.",
+      "get5": "Excel, CSV and Gephi files, a short method note, and a methods-and-results draft in Word (English or Arabic), ready to adapt for a thesis or paper.",
       "limit1": "Every measure is exact for networks up to 5,000 nodes. Above that, betweenness, diameter and average path length are estimated from 1,000 sampled nodes and closeness is not calculated; the results say so.",
       "limit2": "Communities are found by the Louvain method with a fixed order, so the same file always gives the same communities. A different tool or order may split a few nodes differently.",
       "need4": "No edge list? Upload a table of posts (account, text, and optionally who it replied to) and the tool builds the network from mentions, replies, shared hashtags, or accounts and their hashtags."
@@ -823,30 +823,30 @@
     "sentiment": {
       "name": "Sentiment analysis",
       "summary": "Summarise and compare sentiment labels you have already assigned to your texts.",
-      "need1": "A CSV file with a text column and a label column: positive, negative or neutral, or a number from -1 to 1.",
+      "need1": "A CSV or Excel file with a text column. A label column (positive, negative or neutral, or a number from -1 to 1) is optional: without one, Claude can suggest labels for you to check.",
       "need2": "Optional columns: account, category, language, dialect or country, and date, used for comparisons.",
       "get1": "The distribution of positive, negative and neutral texts.",
       "get2": "Average sentiment for each account or category, with the number of texts behind each average.",
       "get3": "Comparisons between groups, and between languages if the file has a language column.",
-      "get4": "Charts and tables you can export.",
-      "limit1": "This version does not classify texts automatically. It counts and compares the labels in your file.",
-      "limit2": "Automatic classification for English and Gulf Arabic is planned for a later version, with stated accuracy for each language.",
-      "disclaimer": "The labels are the researcher's responsibility. This tool only aggregates and displays them.",
+      "get4": "Charts and tables you can export, and a methods-and-results draft in Word, in English or Arabic.",
+      "limit1": "Labels Claude suggests are a starting point, not a measurement. Report them only together with your own blind check on a random sample, which the tool walks you through.",
+      "limit2": "Labelling with Claude sends the texts to Anthropic and uses one of your daily Research Agent projects (none with your own key). Files with your own labels never leave your device.",
+      "disclaimer": "The labels are the researcher's responsibility, including labels Claude suggested and you accepted.",
       "need3": "Optional: a second coder's label column, to measure how far the coders agree.",
-      "get5": "Agreement between coders (Krippendorff's alpha), with a plain reading of the score.",
+      "get5": "Agreement between coders, or between Claude and you (Krippendorff's alpha and Cohen's kappa), with a plain reading of the score.",
       "get6": "A list of the texts the coders disagreed on, to settle one by one and export a final label."
     },
     "privacy": {
       "title": "Protecting the people in your data",
       "intro": "Before you upload a file, remove anything that identifies a real person unless your ethics approval allows it.",
       "p1Title": "Replace account names with codes",
-      "p1": "Use codes such as A001 and A002 in place of usernames, and keep the list that links codes to names in a separate, protected file. A built-in anonymising button is coming with the upload step.",
+      "p1": "Use codes such as A001 and A002 in place of usernames, and keep the list that links codes to names in a separate, protected file. The upload step of both tools has an Anonymise button that does this on your device and also removes email addresses and phone numbers from the text.",
       "p2Title": "Remove what you do not need",
       "p2": "Delete columns the analysis does not use, such as profile links, email addresses, phone numbers and locations.",
       "p3Title": "Be careful with quoted text",
       "p3": "A quoted post can be searched for and traced back to its author. Paraphrase quotations in publications where anonymity matters.",
       "p4Title": "What happens to your file here",
-      "p4": "Your file is analysed on your own device. It is not sent to a server, and it is not kept after you close the page unless you choose to save it.",
+      "p4": "Your file is analysed on your own device. It is not sent to a server, and it is not kept after you close the page unless you choose to save it. The one exception is labelling with Claude in the sentiment tool, which sends the texts to Anthropic only after you agree.",
       "p5Title": "What this platform does not do",
       "p5": "It does not collect data from social media platforms. You are responsible for how your data was obtained and for following the platform's terms and your institution's ethics rules."
     },
@@ -910,15 +910,10 @@
         "neutral": "Neutral"
       },
       "noLabels": "No labels could be recognised in this column. Choose a different column, or map the values below.",
-      "anonTitle": "Hide account names",
-      "anonHint": "Replace every account name with a code such as A001. The list linking codes to names is downloaded to your device only; keep it somewhere safe and separate.",
-      "anonButton": "Replace names with codes",
-      "anonDone": "{n, plural, one {# account replaced with a code} other {# accounts replaced with codes}}. The key file was downloaded.",
-      "anonNeedsColumn": "Choose the account column first.",
       "previewTitle": "First rows",
       "continue": "Continue to results",
       "notReady": "Match the text and label columns to continue.",
-      "disclaimer": "The labels are the researcher's responsibility. This tool only aggregates and displays them.",
+      "disclaimer": "The labels are the researcher's responsibility, including any Claude suggested. This step only counts and displays them.",
       "sheet": "Sheet",
       "sheetChoose": "Sheet to read"
     },
@@ -967,7 +962,7 @@
       "showTable": "Show as table",
       "showChart": "Show as chart",
       "methodTitle": "How these figures are calculated",
-      "method1": "Only rows with a recognised label are counted. The tool does not classify any text.",
+      "method1": "Only rows with a recognised label are counted, whether you or Claude gave it.",
       "method2Cat": "Net sentiment is the share of positive texts minus the share of negative texts: each positive text counts 1, each neutral 0, each negative -1, and the result is the average.",
       "method2Num": "Every label in this file is a number from -1 to 1, so net sentiment is the average of those numbers. A text counts as positive above 0.05, negative below -0.05, and neutral in between.",
       "method3": "Groups are compared with a chi-square test of independence on the counts of positive, neutral and negative texts. Cramér's V shows how strong the association is: under 0.1 weak, 0.1 to 0.3 moderate, above 0.3 strong.",
@@ -1005,7 +1000,7 @@
       "noteFile": "Data",
       "noteMethod": [
         "How the figures were produced",
-        "Only labels the researcher supplied are counted. The tool does not classify text.",
+        "Only labels in the label columns are counted: the researcher's own, or labels Claude suggested and the researcher checked on a sample (see the agreement).",
         "Net sentiment is the share of positive texts minus negative texts, from -1 to +1; numeric labels are averaged as given.",
         "Groups are compared with a chi-square test of independence on counts of positive, neutral and negative texts; Cramér's V gives the strength of association."
       ],
@@ -1042,7 +1037,11 @@
       "excelHint": "One file with the final data, the summary and the method note. Or download each part on its own:",
       "noteSheet": "method note",
       "finalSaved": "Your final labels are saved with the study.",
-      "finalSaveFailed": "Your final labels could not be saved to the study. Check your connection and choose again."
+      "finalSaveFailed": "Your final labels could not be saved to the study. Check your connection and choose again.",
+      "writeupTitle": "Methods and results draft",
+      "writeupHint": "A Word file in APA style: a methods section and a results section with tables, written only from the figures above. Gaps only you can fill (where the texts came from, who coded them) are left in [brackets]. Edit it before use.",
+      "writeupEn": "Draft in English (Word)",
+      "writeupAr": "Draft in Arabic (Word)"
     },
     "netUpload": {
       "drop": "Drop a CSV, Excel, GEXF or GraphML file here, or choose one",
@@ -1078,7 +1077,8 @@
       "col": {
         "source": "Source",
         "target": "Target",
-        "weight": "Weight"
+        "weight": "Weight",
+        "date": "Date (optional)"
       },
       "required": "required",
       "none": "None",
@@ -1194,7 +1194,9 @@
         "betweenness": "Betweenness",
         "closeness": "Closeness",
         "pagerank": "PageRank",
-        "clustering": "Clustering"
+        "clustering": "Clustering",
+        "name": "Name",
+        "hashtags": "Top hashtags"
       },
       "communityN": "Community {n}",
       "moreCommunities": "{n} smaller communities are in the export files.",
@@ -1227,7 +1229,29 @@
       "legendTitle": "Communities",
       "downloadPng": "Download PNG",
       "downloadSvg": "Download SVG",
-      "graphHelp": "Drag the background to move, scroll or use + and − to zoom, drag a node to move it, and select a node to show its ties. Downloads use a white background."
+      "graphHelp": "Drag the background to move, scroll or use + and − to zoom, drag a node to move it, and select a node to show its ties. Downloads use a white background.",
+      "topN": "Nodes shown",
+      "topAll": "All nodes",
+      "topOption": "Largest {n}",
+      "findNode": "Find an account or hashtag",
+      "findPlaceholder": "Name, @account or #hashtag",
+      "findButton": "Find",
+      "findNone": "No node with that name.",
+      "clearSelection": "Clear selection",
+      "selectedTies": "{n, plural, one {# tie} other {# ties}}",
+      "nameFor": "Name for community {n}",
+      "namePlaceholder": "Give it a name",
+      "period": {
+        "title": "Period",
+        "hint": "Your file has dates. Choose a period to build the network from those rows only, then compare its figures with another period. Rows without a readable date are left out while a period is set.",
+        "from": "From",
+        "to": "To",
+        "rows": "{n} of {total} rows in this period.",
+        "unread": "{n, plural, one {# row has} other {# rows have}} no readable date.",
+        "apply": "Show this period",
+        "whole": "Whole file",
+        "tooFew": "The date column ({column}) has fewer than two different days, so there is no period to choose."
+      }
     },
     "netExport": {
       "excelTitle": "Excel workbook",
@@ -1288,6 +1312,49 @@
           "Communities are a summary of the tie pattern, not groups the accounts belong to; read them alongside the content.",
           "Report how the data were collected, the period covered, and how accounts were anonymised."
         ]
+      },
+      "writeupTitle": "Methods and results draft",
+      "writeupHint": "A Word file in APA style: a methods section, a results section, three tables (network measures, communities, most connected nodes), the network picture as Figure 1, and the references for the methods used. It is written only from the figures computed here; gaps only you can fill are left in [brackets]. Edit it before use.",
+      "writeupEn": "Draft in English (Word)",
+      "writeupAr": "Draft in Arabic (Word)"
+    },
+    "anon": {
+      "title": "Anonymise",
+      "hint": "Replace account names and @mentions with codes such as A001 (the same account always gets the same code, so links between accounts stay), and remove email addresses and phone numbers from the text. It runs on this device. The key linking codes to names is downloaded: keep it somewhere safe and separate from the data.",
+      "button": "Anonymise the file",
+      "working": "Anonymising…",
+      "done": "Done: {accounts} accounts coded, {mentions} mentions, {emails} emails and {phones} phone numbers replaced.",
+      "needsColumn": "Choose the account or text columns first.",
+      "keyNote": "The key file (account-key-KEEP-PRIVATE.csv) was downloaded. Results and exports now show codes only."
+    },
+    "claude": {
+      "title": "No labels yet? Let Claude suggest them",
+      "hint": "If your file has text but no sentiment labels, Claude can suggest positive, neutral or negative for each text (English, Arabic including Gulf dialects, or both). Then you label a random sample yourself without seeing Claude's labels, and the tool reports how far you agree. Report Claude's labels only with that check.",
+      "sent": "The texts are sent to Claude (Anthropic) for labelling. Asdaa Lab does not keep them; only the number labelled is recorded.",
+      "anonFirst": "Anonymise the file first (above) if it holds names, emails or phone numbers.",
+      "anonDone": "The file was anonymised, so names, emails and phone numbers are not sent.",
+      "cap": "One labelling run uses one of your daily Research Agent projects and labels up to 2,000 texts. With your own Anthropic key (set in the research assistant), it uses none and labels up to 20,000.",
+      "agree": "I have permission to send these texts to an outside service for analysis (check your ethics approval and the platform's terms).",
+      "button": "{n, plural, one {Label # text with Claude} other {Label # texts with Claude}}",
+      "running": "Labelling {done} of {total}…",
+      "done": "{n, plural, one {Claude labelled # text} other {Claude labelled # texts}} (column claude_label).",
+      "skipped": "{n, plural, one {# text was over the limit and has no label.} other {# texts were over the limit and have no label.}}",
+      "checkTitle": "Check Claude's labels",
+      "checkHint": "Label a random sample yourself, without looking at Claude's labels. Your labels go in the column your_label and count as the second coder, so agreement and the texts you disagree on appear below and on the results page.",
+      "sampleSize": "Texts to check",
+      "startCheck": "Start the check",
+      "checked": "{n} of {total} checked",
+      "yourLabel": "Your label for text {n}",
+      "afterCheck": "Continue to the results to settle the texts where you and Claude disagree. Your final choice replaces Claude's label for those texts.",
+      "errors": {
+        "limit": "You have used today's Research Agent projects. Try again tomorrow, or add your own Anthropic key in the research assistant.",
+        "notSetUp": "Labelling with Claude is not switched on for this site yet. You can add your own Anthropic key in the research assistant.",
+        "badKey": "Your Anthropic key was refused. Check it in the research assistant.",
+        "ownKey": "This run was started with your own key; add it again in the research assistant to continue.",
+        "used": "This run has labelled as many texts as it may.",
+        "rateLimited": "Claude is busy. Wait a minute and try again.",
+        "declined": "Claude declined to label some of these texts.",
+        "failed": "Labelling stopped. Try again; texts already labelled are not lost when you retry."
       }
     }
   },
