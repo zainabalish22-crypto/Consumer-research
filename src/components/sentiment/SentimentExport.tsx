@@ -4,13 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { buildRecords, compare, GROUP_KEYS, summarise } from "@/lib/sentiment/aggregate";
-import { sentimentWriteup } from "@/lib/sentiment/writeup";
+import { claudeCheckState, sentimentWriteup } from "@/lib/sentiment/writeup";
 import { DOCX_TYPE, writeDocx } from "@/lib/tools/docx";
-import { CHECK_COL } from "./ClaudeLabels";
 import { agreementOf, byRow } from "./SentimentReview";
 import { dataCsv, dataRows, methodNote, summaryCsv, summaryRows, type Strings } from "@/lib/sentiment/exporter";
 import { noteRows, writeXlsx, XLSX_TYPE } from "@/lib/tools/xlsx";
-import { getDataset, type SentimentDataset } from "@/lib/sentiment/session";
+import { CHECK_COL, CLAUDE_COL, getDataset, type SentimentDataset } from "@/lib/sentiment/session";
 
 const panel = "flex flex-col gap-4 rounded-lg border border-line-2 bg-carbon p-6";
 const h2 = "font-display text-xl";
@@ -67,6 +66,10 @@ export function SentimentExport() {
   const ag = agreementOf(data, built.records);
   const leftOut = built.blank + built.unread;
   const slug = data.fileName.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "sentiment";
+  // Only while Claude's column is the label in use; the researcher may have chosen another.
+  const auto = data.auto && data.mapping.label === CLAUDE_COL ? { ...data.auto, sample: data.auto.sample?.length ?? 0 } : undefined;
+  // The check's column counts as the check only when a sample was drawn; a file can have a column of that name.
+  const secondCoder = !!data.mapping.label2 && !(data.mapping.label2 === CHECK_COL && data.auto?.sample);
   const strings: Strings = {
     ...CSV_WORDS,
     note: {
@@ -74,6 +77,12 @@ export function SentimentExport() {
       generated: t("noteGenerated"),
       file: t("noteFile"),
       method: t.raw("noteMethod") as string[],
+      claude: auto
+        ? [
+            t("noteClaude.labelled", { models: auto.models.join(locale === "ar" ? "، " : ", "), n: auto.labelled }),
+            t(`noteClaude.${claudeCheckState(auto.sample, ag, secondCoder)}`, { k: ag?.pairs ?? 0, size: auto.sample }),
+          ]
+        : [],
       agreement: t("noteAgreement"),
       // The reading of alpha in the note uses the same plain wording as the results page.
       alphaReading: { none: t("alphaReading.none"), poor: t("alphaReading.poor"), fair: t("alphaReading.fair"), good: t("alphaReading.good"), strong: t("alphaReading.strong") },
@@ -107,8 +116,8 @@ export function SentimentExport() {
         numeric,
         leftOut,
         ag,
-        auto: data.auto ? { model: data.auto.model, labelled: data.auto.labelled, checked: ag?.pairs ?? 0 } : undefined,
-        secondCoder: !!data.mapping.label2 && data.mapping.label2 !== CHECK_COL,
+        auto,
+        secondCoder,
         resolvedCount: data.resolved.length,
         comparisons: GROUP_KEYS.filter((k) => data.mapping[k]).map((k) => compare(built.records, k, numeric)),
         when: new Date().toISOString().slice(0, 10),

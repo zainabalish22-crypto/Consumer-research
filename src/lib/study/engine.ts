@@ -80,6 +80,9 @@ export type Step = { block: Block; key: string };
 
 const showsFor = (b: Block, a: Assignment) => !b.showFor || b.showFor.every((c) => !a.between[c.factor] || c.levels.includes(a.between[c.factor]));
 
+/** Whether at least one group of participants sees this step. */
+export const seenBySomeone = (b: Block, design?: Design) => cells(design).some((between) => showsFor(b, { between, orders: {} }));
+
 /** Replaces {factor name} in a text with the participant's level label. */
 function fill(v: L10n | undefined, labels: Record<string, L10n>): L10n | undefined {
   if (!v) return v;

@@ -6,9 +6,10 @@ import { Link } from "@/i18n/navigation";
 import { useOfferToAssistant } from "@/lib/assistant/context";
 import { studyOutline } from "@/lib/assistant/outline";
 import { useMe } from "@/components/auth/ConfirmEmail";
-import { repo, RepoError, type StudyAccess, type StudyMeta } from "@/lib/study/repo";
+import { repo, RepoError, type SaveFrom, type StudyAccess, type StudyMeta } from "@/lib/study/repo";
 import { DEFAULT_SETTINGS, type Study, type StudySettings } from "@/lib/study/types";
 import { cells } from "@/lib/study/engine";
+import { uid } from "@/lib/study/util";
 import { DesignPanel } from "./DesignPanel";
 import { ResponsesPanel } from "./ResponsesPanel";
 import { SharePanel } from "./SharePanel";
@@ -19,20 +20,34 @@ import { Button, Icon, MediaInput, Select, TextInput, inputCls } from "./ui";
 
 type Tab = "flow" | "design" | "shop" | "village" | "settings" | "data";
 
-/** Loads one study from the account and saves every change shortly after it is made. */
+/** The last save of an editor that was just left, by study, so the next one loads what it saved. */
+const leaving = new Map<string, Promise<unknown>>();
+
+/**
+ * Loads one study from the account and saves every change shortly after it is made. Saves go one
+ * at a time. If someone else has changed the study since it was opened (another researcher,
+ * another window or the Research Agent), nothing more is saved and the page asks for a reload.
+ */
 function useStudy(id: string) {
   const [study, setStudy] = useState<Study | null | undefined>(undefined);
   const [meta, setMeta] = useState<StudyMeta | null>(null);
   const [access, setAccess] = useState<StudyAccess>({ role: "owner" });
+  const [changed, setChanged] = useState(false);
   const readOnly = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef<Study | null>(null);
+  const from = useRef<SaveFrom | undefined>(undefined);
+  // Edits made, and how many of them are known to be saved.
+  const edits = useRef(0);
+  const saved = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
-    repo.getStudy(id).then(
+    Promise.resolve(leaving.get(id)).then(() => repo.getStudy(id)).then(
       (row) => {
         latest.current = row?.study ?? null;
+        from.current = row ? { rev: row.rev, by: uid("w") } : undefined;
         setStudy(row?.study ?? null);
         setMeta(row?.meta ?? null);
         if (row?.access) {
@@ -43,60 +58,85 @@ function useStudy(id: string) {
       () => setStudy(null),
     );
   }, [id]);
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (latest.current && !readOnly.current) {
+  /** Stops saving when someone else has changed the study; passes any other error on. */
+  const stopIfChanged = useCallback((e: unknown) => {
+    if (!(e instanceof RepoError && e.code === "changed")) return false;
+    readOnly.current = true;
+    setChanged(true);
+    return true;
+  }, []);
+  const save = useCallback(async () => {
+    if (latest.current && !readOnly.current && edits.current !== saved.current) {
+      const n = edits.current;
       try {
-        setMeta(await repo.saveStudy(latest.current));
+        setMeta(await repo.saveStudy(latest.current, from.current));
+        saved.current = n;
         setSaveFailed(false);
-      } catch {
-        setSaveFailed(true);
+      } catch (e) {
+        if (!stopIfChanged(e)) setSaveFailed(true);
       }
     }
-    setSaving(false);
-  }, []);
+    setSaving(edits.current !== saved.current && !readOnly.current);
+  }, [stopIfChanged]);
+  /** Saves pending edits, after any save already on its way. False when some are not saved. */
+  const flush = useCallback(async () => {
+    window.clearTimeout(timer.current);
+    queue.current = queue.current.then(save);
+    await queue.current;
+    return edits.current === saved.current;
+  }, [save]);
   /** Saves pending edits, then locks the draft as the next published version. */
   const publish = useCallback(async () => {
-    await flush();
-    const row = await repo.publish(id);
-    latest.current = row.study;
-    setStudy(row.study);
-    setMeta(row.meta);
-  }, [flush, id]);
+    if (!(await flush())) throw new RepoError(readOnly.current ? "changed" : "failed");
+    // In the same queue as the saves, so an edit made meanwhile is saved after it, not lost.
+    const done = queue.current.then(async () => {
+      const row = await repo.publish(id, from.current);
+      const { status, version } = row.study;
+      latest.current = edits.current === saved.current || !latest.current ? row.study : { ...latest.current, status, version };
+      setStudy(latest.current);
+      setMeta(row.meta);
+    });
+    queue.current = done.catch(() => {});
+    try {
+      await done;
+    } catch (e) {
+      stopIfChanged(e);
+      throw e;
+    }
+  }, [flush, id, stopIfChanged]);
   const update = useCallback(
     (fn: (s: Study) => Study) => {
-      // A viewer can't change the study.
-      if (readOnly.current) return;
-      setStudy((prev) => {
-        if (!prev) return prev;
-        const next = fn(prev);
-        latest.current = next;
-        return next;
-      });
+      // A viewer can't change the study, and neither can a page that is out of date.
+      if (readOnly.current || !latest.current) return;
+      // Applied at once, so a save that starts now can't miss this edit.
+      latest.current = fn(latest.current);
+      edits.current++;
+      setStudy(latest.current);
       setSaving(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(flush, 400);
     },
     [flush],
   );
-  // Save anything pending when leaving the page.
+  // Save anything pending when leaving, whether for another site (sent at once, there is no
+  // later) or another page of this one (after any save already on its way).
   useEffect(() => {
     const out = () => {
-      if (latest.current && !readOnly.current) repo.saveStudy(latest.current).catch(() => {});
+      if (latest.current && !readOnly.current && edits.current !== saved.current) repo.saveStudy(latest.current, from.current).catch(() => {});
     };
     window.addEventListener("pagehide", out);
     return () => {
       window.removeEventListener("pagehide", out);
-      window.clearTimeout(timer.current);
+      leaving.set(id, Promise.all([leaving.get(id), flush()]));
     };
-  }, []);
-  return { study, meta, access, update, saving, saveFailed, flush, publish };
+  }, [id, flush]);
+  return { study, meta, access, changed, update, saving, saveFailed, flush, publish };
 }
 
 export function StudyEditor({ id }: { id: string }) {
   const t = useTranslations("studio");
   const locale = useLocale();
-  const { study, meta, access, update, saving, saveFailed, flush, publish } = useStudy(id);
+  const { study, meta, access, changed, update, saving, saveFailed, flush, publish } = useStudy(id);
   const me = useMe();
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -142,7 +182,8 @@ export function StudyEditor({ id }: { id: string }) {
     try {
       await publish();
     } catch (e) {
-      setPublishError(e instanceof RepoError && e.code === "confirmEmail" ? "confirmEmail" : "publishFailed");
+      // When someone else changed the study, the notice at the top says what to do.
+      if (!(e instanceof RepoError && e.code === "changed")) setPublishError(e instanceof RepoError && e.code === "confirmEmail" ? "confirmEmail" : "publishFailed");
     } finally {
       setPublishing(false);
     }
@@ -160,8 +201,8 @@ export function StudyEditor({ id }: { id: string }) {
             {t(`kind.${study.kind}`)} · {published ? t("published", { v: published }) : t("status.draft")}
             {published && meta?.changedSincePublish ? ` · ${t("unpublishedChanges")}` : ""}
             {published && closedNow ? ` · ${t("closedBadge")}` : ""} ·{" "}
-            <span aria-live="polite" className={saveFailed ? "text-warn" : undefined}>
-              {saveFailed ? t("saveFailed") : saving ? t("saving") : t("saved")}
+            <span aria-live="polite" className={saveFailed || changed ? "text-warn" : undefined}>
+              {changed ? t("changed.status") : saveFailed ? t("saveFailed") : saving ? t("saving") : t("saved")}
             </span>
           </span>
           {study.agentProject && (
@@ -182,8 +223,9 @@ export function StudyEditor({ id }: { id: string }) {
             </select>
           )}
           <Button
+            disabled={changed}
             onClick={async () => {
-              await flush();
+              if (!(await flush())) return;
               const cond = previewAs ? `&cond=${encodeURIComponent(previewAs)}` : "";
               window.open(`/${study.languages[0] ?? locale}/s/${study.id}?test=1${cond}`, "_blank", "noopener");
             }}
@@ -192,21 +234,30 @@ export function StudyEditor({ id }: { id: string }) {
           </Button>
           <Button onClick={() => setShowShare((v) => !v)}>{t("share.button")}</Button>
           {viewer ? null : !published ? (
-            <Button kind="primary" disabled={publishing} onClick={doPublish}>
+            <Button kind="primary" disabled={publishing || changed} onClick={doPublish}>
               {t("publish")}
             </Button>
           ) : (
             <>
               {meta?.changedSincePublish && (
-                <Button kind="primary" disabled={publishing} onClick={() => window.confirm(t("confirmRepublish", { v: published + 1 })) && doPublish()}>
+                <Button kind="primary" disabled={publishing || changed} onClick={() => window.confirm(t("confirmRepublish", { v: published + 1 })) && doPublish()}>
                   {t("publishChanges", { v: published + 1 })}
                 </Button>
               )}
-              <Button onClick={() => update((s) => ({ ...s, settings: { ...settings, closed: !settings.closed } }))}>{settings.closed ? t("reopen") : t("close")}</Button>
+              <Button disabled={changed} onClick={() => update((s) => ({ ...s, settings: { ...settings, closed: !settings.closed } }))}>{settings.closed ? t("reopen") : t("close")}</Button>
             </>
           )}
         </div>
       </div>
+
+      {changed && (
+        <div role="alert" className="sticky top-2 z-30 flex flex-wrap items-center gap-4 rounded-md border border-warn bg-carbon px-4 py-3 text-sm text-photon">
+          <p className="min-w-0 flex-1 basis-72 leading-relaxed">{t("changed.text")}</p>
+          <Button kind="primary" onClick={() => window.location.reload()}>
+            {t("changed.reload")}
+          </Button>
+        </div>
+      )}
 
       {access.role !== "owner" && (
         <p className="rounded-md border border-line-2 bg-carbon px-4 py-3 text-sm text-mist">
@@ -261,8 +312,9 @@ export function StudyEditor({ id }: { id: string }) {
       </div>
 
       <div role="tabpanel">
-        {/* A viewer sees every tab, with the controls switched off (the responses stay usable). */}
-        <fieldset disabled={viewer && tab !== "data"} className="contents">
+        {/* A viewer, or a page that is out of date, sees every tab with the controls switched off
+            (the responses stay usable). */}
+        <fieldset disabled={(viewer || changed) && tab !== "data"} className="contents">
         {tab === "flow" && <FormEditor study={study} update={update} openShop={() => setTab("shop")} openVillage={() => setTab("village")} />}
         {tab === "design" && <DesignPanel study={study} update={update} />}
         {tab === "shop" && hasShop && study.shop && <ShopEditor study={study} update={update} />}

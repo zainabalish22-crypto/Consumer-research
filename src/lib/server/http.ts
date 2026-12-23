@@ -16,6 +16,17 @@ export async function researcher(): Promise<User | Response> {
   }
 }
 
+/**
+ * What a save or publish of a study is based on, from the page's headers: the state it read and
+ * its own id. Undefined without them (a new study), null when they are not valid.
+ */
+export function savedFrom(req: Request): { rev: string; by?: string } | undefined | null {
+  const rev = req.headers.get("x-study-rev");
+  const by = req.headers.get("x-study-by") ?? undefined;
+  if (rev === null) return undefined;
+  return /^\d{4,}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:\d\d){0,2}$/.test(rev) && (by === undefined || /^\w{1,40}$/.test(by)) ? { rev, by } : null;
+}
+
 /** Reads a JSON body no longer than the limit (in characters). */
 export async function readJson<T>(req: Request, max: number): Promise<T | null> {
   const text = await req.text();

@@ -97,10 +97,14 @@ export function starterShop(): Shop {
   };
 }
 
-/** A new study in one language. A form starts like a new Google Form: a title and one question. */
-export function newStudy(kind: "form" | "shop", name: string, lang: "en" | "ar" = "en"): Study {
+/**
+ * A new study in one language (or, for the agent, in every language of its plan). A form starts
+ * like a new Google Form: a title and one question.
+ */
+export function newStudy(kind: "form" | "shop", name: string, lang: "en" | "ar" = "en", all: ("en" | "ar")[] = []): Study {
   const now = new Date().toISOString();
-  const one = (l: L10n): L10n => ({ [lang]: l[lang] ?? "" });
+  const languages = all.length ? all : [lang];
+  const one = (l: L10n): L10n => Object.fromEntries(languages.map((k) => [k, l[k] ?? ""]));
   const strip = <T,>(v: T): T => JSON.parse(JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) && ("en" in x || "ar" in x) && Object.keys(x).every((k) => k === "en" || k === "ar") ? one(x) : x)));
   const questions: Block = { ...(newBlock("questions") as Extract<Block, { type: "questions" }>), title: { [lang]: name }, description: {}, questions: [newQuestion("single", 1)] };
   const blocks: Block[] = strip(kind === "form" ? [questions, newBlock("end")] : [questions, newBlock("shop"), newBlock("end")]);
@@ -108,7 +112,7 @@ export function newStudy(kind: "form" | "shop", name: string, lang: "en" | "ar" 
     id: uid("s"),
     kind,
     name,
-    languages: [lang],
+    languages,
     status: "draft",
     version: 1,
     blocks,

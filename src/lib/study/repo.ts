@@ -10,7 +10,9 @@ import type { Session, Study } from "./types";
 export type StudyMeta = { publishedVersion: number | null; publishedAt?: string; changedSincePublish: boolean };
 export type Role = "owner" | "editor" | "viewer";
 export type StudyAccess = { role: Role; owner?: string };
-export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess };
+export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess; rev: string };
+/** What an open editor's saves are based on: the state it loaded, and its own id. */
+export type SaveFrom = { rev: string; by: string };
 export type Member = { userId: string; email: string; name: string; role: "viewer" | "editor" };
 export type Invite = { id: string; email: string; role: "viewer" | "editor"; expiresAt: string; emailed: boolean };
 export type Sharing = { role: Role; owner: { email: string; name: string }; members: Member[]; invites: Invite[]; mail: boolean };
@@ -30,6 +32,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw new RepoError(body.error ?? "failed");
   return body as T;
 }
+
+const fromHeaders = (from?: SaveFrom): HeadersInit | undefined => from && { "x-study-rev": from.rev, "x-study-by": from.by };
 
 /* Tell open screens (this tab and others) that saved data changed. */
 const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("asdaa-lab-data") : null;
@@ -63,9 +67,12 @@ export const repo = {
     }
   },
 
-  /** Saves (or creates) a draft. Returns the publish state after saving. */
-  saveStudy: async (study: Study) => {
-    const r = await call<{ meta: StudyMeta }>(`/api/studies/${encodeURIComponent(study.id)}`, { method: "PUT", body: JSON.stringify(study) });
+  /**
+   * Saves (or creates) a draft. Returns the publish state after saving. With "from", throws
+   * RepoError("changed") instead of overwriting when someone else has saved since.
+   */
+  saveStudy: async (study: Study, from?: SaveFrom) => {
+    const r = await call<{ meta: StudyMeta }>(`/api/studies/${encodeURIComponent(study.id)}`, { method: "PUT", headers: fromHeaders(from), body: JSON.stringify(study) });
     changed();
     return r.meta;
   },
@@ -75,9 +82,9 @@ export const repo = {
     changed();
   },
 
-  /** Locks the current draft as the next published version. */
-  publish: async (id: string) => {
-    const r = await call<StudyRow>(`/api/studies/${encodeURIComponent(id)}/publish`, { method: "POST" });
+  /** Locks the current draft as the next published version, unless someone else has changed it. */
+  publish: async (id: string, from?: SaveFrom) => {
+    const r = await call<StudyRow>(`/api/studies/${encodeURIComponent(id)}/publish`, { method: "POST", headers: fromHeaders(from) });
     changed();
     return r;
   },

@@ -2,6 +2,7 @@
 
 import type { SentimentDataset } from "@/lib/sentiment/session";
 import type { L10n, Lang } from "@/lib/study/types";
+import { uid } from "@/lib/study/util";
 import type { CodeLabel, Coder, CodingSetup, Unit } from "./units";
 
 /** What the researcher's coding screen receives (see lib/server/coding.ts). */
@@ -59,6 +60,7 @@ export function datasetFromCoding(c: OwnerCoding): SentimentDataset {
   const resolved = coded.flatMap((u, i): [number, CodeLabel][] => (c.labels[0][u.id] ? [[i, c.labels[0][u.id]]] : []));
   const several = (c.setup?.questions.length ?? 0) > 1;
   return {
+    id: uid("t"),
     fileName: `${c.study.name || "study"} (coding)`,
     encoding: "utf-8",
     delimiter: ",",

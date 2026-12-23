@@ -8,8 +8,11 @@ import type { Plan } from "@/lib/agent/plan";
 import { Button, inputCls } from "@/components/studio/ui";
 import { PlanView } from "./PlanView";
 
-/** Errors after which the page stops asking the agent to go on until the researcher acts. */
-const STOPPING = new Set(["ownKey", "badKey", "notSetUp", "tooMany", "declined", "failed", "notFound", "state"]);
+/**
+ * How long to wait before asking the agent to go on when Claude is busy, in milliseconds. After
+ * the last wait, and after any other error, the page stops until the researcher acts.
+ */
+const WAITS = [4000, 8000, 16000, 30000, 60000];
 
 function Tick({ ok }: { ok?: boolean }) {
   return ok === false ? (
@@ -106,6 +109,7 @@ function ToDo({ id, items }: { id: string; items: string[] }) {
  */
 export function AgentWorkspace({ id }: { id: string }) {
   const t = useTranslations("agent");
+  const a = useTranslations("auth");
   const locale = useLocale();
   const format = useFormatter();
   const [p, setP] = useState<Project | null>(null);
@@ -120,23 +124,26 @@ export function AgentWorkspace({ id }: { id: string }) {
     if (running.current) return;
     running.current = true;
     let cur = start;
+    let waits = 0;
     try {
       while (alive.current && working(cur.status)) {
         try {
           cur = await agentApi.advance(cur.id);
+          waits = 0;
           setP(cur);
           setError(null);
         } catch (e) {
           const code = e instanceof AgentError ? e.message : "failed";
           // Another tab may be running this project: wait and look again.
-          if (code === "busy" || code === "rateLimited") {
-            await new Promise((r) => setTimeout(r, 4000));
+          if (code === "busy" || (code === "rateLimited" && waits < WAITS.length)) {
+            const wait = code === "busy" ? 4000 : WAITS[waits++];
+            await new Promise((r) => setTimeout(r, wait));
             cur = await agentApi.get(cur.id).catch(() => cur);
             setP(cur);
             continue;
           }
-          setError(code);
-          if (STOPPING.has(code)) break;
+          setError(code === "rateLimited" ? "stillBusy" : code);
+          break;
         }
       }
     } finally {
@@ -176,11 +183,16 @@ export function AgentWorkspace({ id }: { id: string }) {
     }
   }
 
+  const signInLink = (
+    <Link href={{ pathname: "/sign-in", query: { next: `/${locale}/studio/agent/${id}` } }} className="underline">
+      {a("signIn")}
+    </Link>
+  );
   if (!p)
     return (
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p className={error ? "text-warn" : "text-dim"} role={error ? "alert" : "status"}>
-          {error ? t(`errors.${error === "notFound" ? "notFound" : "failed"}`) : t("loading")}
+          {error ? t(`errors.${error === "notFound" || error === "signIn" ? error : "failed"}`) : t("loading")} {error === "signIn" && signInLink}
         </p>
       </main>
     );
@@ -218,7 +230,8 @@ export function AgentWorkspace({ id }: { id: string }) {
       {errorText && (
         <p role="alert" className="rounded-md border border-warn/50 bg-carbon px-4 py-3 text-sm text-warn">
           {errorText}{" "}
-          {working(p.status) && (
+          {error === "signIn" && signInLink}
+          {working(p.status) && error !== "signIn" && (
             <button
               type="button"
               className="underline"
@@ -313,7 +326,7 @@ export function AgentWorkspace({ id }: { id: string }) {
             {p.steps.map((s, i) => (
               <StepItem key={i} s={s} />
             ))}
-            {working(p.status) && (
+            {working(p.status) && !error && (
               <li className="flex items-center gap-3 py-2 text-[14px] text-dim">
                 <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-signal" />
                 {t("steps.working")}

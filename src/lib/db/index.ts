@@ -71,6 +71,9 @@ async function migrate(run: Runner) {
     `create index if not exists studies_owner on studies(owner_id, updated_at desc)`,
     // When the study's content (not its run settings) last changed, to show unpublished changes.
     `alter table studies add column if not exists content_updated_at timestamptz not null default now()`,
+    // The open editor (a random id per opened page) that saved last, so its own saves never count
+    // as someone else's change.
+    `alter table studies add column if not exists saved_by text`,
     `create table if not exists study_versions (
       study_id text not null references studies(id) on delete cascade,
       version int not null,

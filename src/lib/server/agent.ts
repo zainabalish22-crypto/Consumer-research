@@ -194,13 +194,13 @@ export async function approvePlan(userId: string, id: string, locale: "en" | "ar
   if (r.status !== "plan") return "state";
   const plan = r.plan;
   const lang = plan.studyLanguages[0] ?? locale;
-  const base = newStudy(plan.environment === "shop" ? "shop" : "form", plan.title || r.title, lang);
-  const study: Study = { ...base, languages: plan.studyLanguages.length ? plan.studyLanguages : [lang], agentProject: id };
+  const base = newStudy(plan.environment === "shop" ? "shop" : "form", plan.title || r.title, lang, plan.studyLanguages);
+  const study: Study = { ...base, agentProject: id };
   // newStudy's own starter shop step and products are replaced by the agent's set_shop.
   if (plan.environment === "shop") study.blocks = study.blocks.filter((b) => b.type !== "shop");
   study.shop = undefined;
   if (study.kind === "shop") study.kind = "form";
-  if (!(await saveStudy(userId, study))) return "state";
+  if ((await saveStudy(userId, study)) !== "saved") return "state";
   const messages = [{ role: "user", content: `Approved plan:\n\n${planText(plan)}\n\nThe draft study now looks like this:\n${agentOutline(study)}\n\nBuild the plan.` }];
   await save(id, { status: "building", studyId: study.id, messages, steps: [...r.steps, { at: now(), kind: "approved" }] });
   return (await getProject(userId, id))!;
@@ -225,16 +225,21 @@ const textOf = (content: Anthropic.Beta.BetaContentBlock[]) =>
     .map((b) => b.text)
     .join("");
 
+const working = (r: Row) => r.status === "drafting" || r.status === "building";
+
+/** Times a turn's tools are applied again because someone saved the study in between. */
+const SAVE_TRIES = 3;
+
 /**
  * Does the next piece of the agent's work, if there is one: writes or revises the plan, or runs
  * one build turn (one model call and the tools it asks for). One request at a time per project.
  */
 export async function advance(userId: string, id: string, ownKey: string): Promise<Project | AdvanceError> {
-  const r = await row(userId, id);
-  if (!r) return "notFound";
-  if (r.status !== "drafting" && r.status !== "building") return (await getProject(userId, id))!;
-  if (r.own_key && !ownKey) return "ownKey";
-  if (r.calls >= MAX_CALLS()) return "tooMany";
+  const before = await row(userId, id);
+  if (!before) return "notFound";
+  if (!working(before)) return (await getProject(userId, id))!;
+  if (before.own_key && !ownKey) return "ownKey";
+  if (before.calls >= MAX_CALLS()) return "tooMany";
   const apiKey = ownKey || process.env.ANTHROPIC_API_KEY || "";
   if (!apiKey && !fakeEnabled()) return "notSetUp";
 
@@ -245,6 +250,11 @@ export async function advance(userId: string, id: string, ownKey: string): Promi
   // On the developer's computer without a key, a scripted stand-in (see lib/agent/fake.ts).
   const client = !apiKey && fakeEnabled() ? (fakeClient as unknown as Anthropic) : new Anthropic({ apiKey });
   try {
+    // Read again under the lock: another tab may have finished this turn a moment ago.
+    const r = await row(userId, id);
+    if (!r) return "notFound";
+    if (!working(r)) return (await getProject(userId, id))!;
+    if (r.calls >= MAX_CALLS()) return "tooMany";
     if (r.status === "drafting") return await draftPlan(client, userId, r);
     return await buildTurn(client, userId, r);
   } catch (e) {
@@ -293,11 +303,12 @@ async function draftPlan(client: Anthropic, userId: string, r: Row): Promise<Pro
 }
 
 async function buildTurn(client: Anthropic, userId: string, r: Row): Promise<Project | AdvanceError> {
-  const current = r.study_id ? await getStudy(userId, r.study_id) : null;
-  if (!current) {
+  const read = () => (r.study_id ? getStudy(userId, r.study_id) : null);
+  const gone = async () => {
     await save(r.id, { status: "review", result: null, steps: [...r.steps, { at: now(), kind: "error", text: "studyGone" }] });
     return (await getProject(userId, r.id))!;
-  }
+  };
+  if (!(await read())) return gone();
   const res = await client.beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -334,12 +345,36 @@ async function buildTurn(client: Anthropic, userId: string, r: Row): Promise<Pro
     return (await getProject(userId, r.id))!;
   }
 
-  let study = current.study;
+  // The tools run on the study as it is now, not as it was before the model's reply: the
+  // researcher may have edited or published it meanwhile. If someone saves while they run, they
+  // run again on the newer study, so neither side's work is overwritten.
+  let turn: ReturnType<typeof runTools> | null = null;
+  for (let i = 0; i < SAVE_TRIES && !turn; i++) {
+    const current = await read();
+    if (!current) return gone();
+    const t = runTools(uses, current.study, current.meta.publishedVersion !== null);
+    const saved = t.study === current.study || (await saveStudy(userId, { ...t.study, agentProject: r.id, updatedAt: now() }, { rev: current.rev })) === "saved";
+    if (saved) turn = t;
+  }
+  if (!turn) return "failed";
+  steps.push(...turn.steps);
+  messages.push({ role: "user", content: turn.results });
+  if (turn.done) {
+    steps.push({ at: now(), kind: "finished" });
+    await save(r.id, { status: "review", result: turn.done, steps, messages });
+  } else await save(r.id, { steps, messages });
+  return (await getProject(userId, r.id))!;
+}
+
+/** Runs one reply's tool calls in order on the study, and notes each step for the researcher. */
+function runTools(uses: Anthropic.Beta.BetaToolUseBlock[], start: Study, published: boolean) {
+  let study = start;
+  const steps: AgentStep[] = [];
   const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
   let done: BuildResult | null = null;
   for (const use of uses) {
     const before = study;
-    const out = runTool(study, use.name, use.input);
+    const out = runTool(study, use.name, use.input, published);
     study = out.study;
     results.push({ type: "tool_result", tool_use_id: use.id, content: out.result.slice(0, 20000), ...(out.error ? { is_error: true } : {}) });
     const input = (use.input ?? {}) as { why?: unknown };
@@ -347,11 +382,5 @@ async function buildTurn(client: Anthropic, userId: string, r: Row): Promise<Pro
       steps.push({ at: now(), kind: "tool", tool: use.name, detail: stepDetail(use.name, use.input, use.name === "remove_block" ? before : out.study).slice(0, 300), why: typeof input.why === "string" ? input.why.slice(0, 500) : undefined, ok: !out.error, text: out.error ? out.result.slice(0, 500) : undefined });
     if (out.done) done = out.done;
   }
-  if (study !== current.study) await saveStudy(userId, { ...study, agentProject: r.id, updatedAt: now() });
-  messages.push({ role: "user", content: results });
-  if (done) {
-    steps.push({ at: now(), kind: "finished" });
-    await save(r.id, { status: "review", result: done, steps, messages });
-  } else await save(r.id, { steps, messages });
-  return (await getProject(userId, r.id))!;
+  return { study, steps, results, done };
 }

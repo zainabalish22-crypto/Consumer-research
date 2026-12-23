@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { fold, guessColumns, readLabel, unreadValues, type Sentiment } from "@/lib/sentiment/normalize";
 import { sampleCsv, templateCsv } from "@/lib/sentiment/sample";
-import { COLUMN_ROLES, getDataset, setDataset, type ColumnRole, type SentimentDataset } from "@/lib/sentiment/session";
+import { checkProgress, CLAUDE_COL, COLUMN_ROLES, getDataset, setDataset, type ColumnRole, type SentimentDataset } from "@/lib/sentiment/session";
+import { uid } from "@/lib/study/util";
 import { AnonymisePanel } from "@/components/tools/AnonymisePanel";
 import { ClaudeLabels } from "./ClaudeLabels";
 import { parseCsv, type ParsedCsv } from "@/lib/tools/csv";
@@ -35,6 +36,7 @@ function save(name: string, text: string) {
  */
 export function SentimentUpload() {
   const t = useTranslations("tools.upload");
+  const c = useTranslations("tools.claude");
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<SentimentDataset | null>(null);
@@ -55,7 +57,7 @@ export function SentimentUpload() {
     if (parsed.headerProblems.duplicates.length) return setError({ code: "duplicateHeader", names: parsed.headerProblems.duplicates.join(", ") });
     if (parsed.rows.length === 0) return setError({ code: "empty" });
     setError(null);
-    update({ fileName, encoding, delimiter: parsed.delimiter, header: parsed.header, rows: parsed.rows, badRows: parsed.badRows, emptyRows: parsed.emptyRows, mapping: guessColumns(parsed.header), custom: [], resolved: [], anonymised: 0, sheet: excel?.sheet, sheets: excel?.sheets });
+    update({ id: uid("t"), fileName, encoding, delimiter: parsed.delimiter, header: parsed.header, rows: parsed.rows, badRows: parsed.badRows, emptyRows: parsed.emptyRows, mapping: guessColumns(parsed.header), custom: [], resolved: [], anonymised: 0, sheet: excel?.sheet, sheets: excel?.sheets });
   }
 
   async function readFile(file: File) {
@@ -153,6 +155,10 @@ export function SentimentUpload() {
   const same = !!m.text && m.text === m.label;
   const ready = !!m.text && !!m.label && !same && !!stats && stats.read > 0;
   const custom = new Map(data.custom);
+  // Claude's labels stay out of sight until the researcher's own check is complete.
+  const check = checkProgress(data);
+  const blind = !!data.auto && (!check || check.done < check.total);
+  const shownCols = data.header.map((_, j) => j).filter((j) => !(blind && data.header[j] === CLAUDE_COL));
 
   return (
     <div className="flex flex-col gap-4">
@@ -260,7 +266,7 @@ export function SentimentUpload() {
       />
 
       {/* Labels from Claude, for files without the researcher's own */}
-      <ClaudeLabels data={data} update={update} />
+      <ClaudeLabels key={`${data.id} ${m.text ?? ""}`} data={data} update={update} />
 
       {/* Labels */}
       {stats && !same && (
@@ -336,13 +342,14 @@ export function SentimentUpload() {
         <h2 id="prev-h" className={h2}>
           {t("previewTitle")}
         </h2>
+        {blind && <p className="max-w-3xl text-sm leading-relaxed text-dim">{c("hidden")}</p>}
         <div className="overflow-x-auto rounded-md border border-line-2">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-steel font-mono text-xs text-mist">
               <tr>
-                {data.header.map((h) => (
-                  <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 text-start font-normal" dir="auto">
-                    {h}
+                {shownCols.map((j) => (
+                  <th key={j} scope="col" className="whitespace-nowrap px-3 py-2 text-start font-normal" dir="auto">
+                    {data.header[j]}
                   </th>
                 ))}
               </tr>
@@ -350,9 +357,9 @@ export function SentimentUpload() {
             <tbody>
               {data.rows.slice(0, 5).map((r, i) => (
                 <tr key={i} className="border-t border-line-2">
-                  {r.map((c, j) => (
-                    <td key={j} className="max-w-[320px] truncate px-3 py-2" dir="auto" title={c}>
-                      {c}
+                  {shownCols.map((j) => (
+                    <td key={j} className="max-w-[320px] truncate px-3 py-2" dir="auto" title={r[j]}>
+                      {r[j]}
                     </td>
                   ))}
                 </tr>
