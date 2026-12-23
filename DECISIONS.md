@@ -2,6 +2,14 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-23 · AI-native development setup
+
+Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.
+
+- **Working loop:** each change starts as a folder in `intent/`, and is reviewed against `REVIEW.md` before its pull request (`intent/README.md`).
+- **Guards:** hooks in `.claude/hooks/` stop the usual ways Claude Code could push to `main`, force push or deploy to production, and stop its edit tools from changing environment files, the lockfile and `public/proto/`. They are a reminder, not a barrier: they miss some forms of a push, do not stop a pull request being merged from the command line, and do not stop shell commands from writing to those files. Branch protection on GitHub is still to come (`intent/2026-12-tests-and-ci/`).
+- **CI:** lint, type check and production build on every pull request. It installs npm 11 first, because `package-lock.json` is written by npm 11 and the npm 10 bundled with Node 22 rejects it.
+
 ## 2026-12-22 · Completing the sentiment and network tools
 
 Owner's choices (popups, 2026-12-22): Claude suggests sentiment labels and the researcher checks them, with kappa; anonymise on upload in both tools; a Word methods-and-results draft in English and Arabic; network additions left to us (search and filters, community summaries, a period slider).
