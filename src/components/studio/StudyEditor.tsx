@@ -164,6 +164,11 @@ export function StudyEditor({ id }: { id: string }) {
               {saveFailed ? t("saveFailed") : saving ? t("saving") : t("saved")}
             </span>
           </span>
+          {study.agentProject && (
+            <Link href={`/studio/agent/${study.agentProject}`} className="text-xs text-ice hover:text-photon">
+              {t("agentLink")}
+            </Link>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {combos.length > 0 && (

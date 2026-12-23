@@ -4,7 +4,9 @@
  * for Gephi, and the graph drawn as SVG. Colours follow the platform's chart palette: eight
  * community colours in a fixed order, and grey for every smaller community.
  */
-import type { NetworkResult } from "./session";
+import type { NetworkDataset, NetworkResult } from "./session";
+import { hashtagsIn, normAccount } from "./posts";
+import { rowsInPeriod } from "./time";
 import type { Cell } from "@/lib/tools/xlsx";
 
 /** Community colours, light surface (exports) and dark surface (the page). */
@@ -85,8 +87,40 @@ export function communityInfo(res: NetworkResult, topN = 5): CommunityInfo[] {
   return info;
 }
 
-export function communityRows(res: NetworkResult): Cell[][] {
-  return [["community", "nodes", "share_of_nodes", "ties_inside", "ties_to_other_communities", "best_connected_nodes"], ...communityInfo(res).map((c) => [c.id, c.size, r6(c.share), c.inside, c.outside, c.top.join(", ")])];
+/**
+ * The hashtags each community's accounts use most, from the posts the network was built from:
+ * each post counts towards its author's community. Only for posts tables with a text column.
+ */
+export function communityHashtags(d: NetworkDataset, res: NetworkResult, topN = 5): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  if (d.kind !== "table" || d.preset !== "posts" || !d.posts?.mapping.author || !d.posts.mapping.text) return out;
+  const iA = d.header.indexOf(d.posts.mapping.author);
+  const iT = d.header.indexOf(d.posts.mapping.text);
+  const rows = d.time ? rowsInPeriod(d.header, d.rows, d.time.column, d.time.from, d.time.to) : d.rows;
+  const counts = new Map<number, Map<string, { label: string; n: number }>>();
+  for (const r of rows) {
+    const i = res.adj.index.get(normAccount(r[iA] ?? ""));
+    if (i === undefined) continue;
+    const c = res.communities.of[i];
+    if (!counts.has(c)) counts.set(c, new Map());
+    const m = counts.get(c)!;
+    for (const h of hashtagsIn(r[iT] ?? "")) {
+      const k = h.toLowerCase();
+      const prev = m.get(k);
+      if (prev) prev.n++;
+      else m.set(k, { label: h, n: 1 });
+    }
+  }
+  for (const [c, m] of counts) out.set(c, [...m.values()].sort((a, b) => b.n - a.n).slice(0, topN).map((x) => `#${x.label}`));
+  return out;
+}
+
+export function communityRows(res: NetworkResult, d?: NetworkDataset): Cell[][] {
+  const tags = d ? communityHashtags(d, res) : new Map<number, string[]>();
+  return [
+    ["community", "name", "nodes", "share_of_nodes", "ties_inside", "ties_to_other_communities", "best_connected_nodes", "top_hashtags"],
+    ...communityInfo(res).map((c) => [c.id, d?.names?.[c.id]?.trim() ?? "", c.size, r6(c.share), c.inside, c.outside, c.top.join(", "), (tags.get(c.id) ?? []).join(", ")]),
+  ];
 }
 
 export function summaryRows(res: NetworkResult): Cell[][] {

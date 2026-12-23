@@ -2,6 +2,34 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-23 · AI-native development setup
+
+Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.
+
+- **Working loop:** each change starts as a folder in `intent/`, and is reviewed against `REVIEW.md` before its pull request (`intent/README.md`).
+- **Guards:** hooks in `.claude/hooks/` stop the usual ways Claude Code could push to `main`, force push, merge a pull request or deploy to production, and stop its edit tools from changing environment files, the lockfile and `public/proto/`. They are a reminder, not a barrier: they miss some forms of these commands and do not stop shell commands from writing to those files. Branch protection on GitHub is still to come (`intent/2026-12-tests-and-ci/`).
+- **CI:** lint, type check and production build on every pull request. It installs npm 11 first, because `package-lock.json` is written by npm 11 and the npm 10 bundled with Node 22 rejects it. `package.json` warns anyone using an older npm (`devEngines`).
+
+## 2026-12-22 · Completing the sentiment and network tools
+
+Owner's choices (popups, 2026-12-22): Claude suggests sentiment labels and the researcher checks them, with kappa; anonymise on upload in both tools; a Word methods-and-results draft in English and Arabic; network additions left to us (search and filters, community summaries, a period slider).
+
+- **Claude labels are coder 1, the researcher's blind sample is coder 2.** This reuses the agreement and disagreement screens unchanged, and makes the check part of the flow rather than optional. The write-up says plainly when the labels were not checked.
+- **Cost control:** a labelling run counts as one of the day's Research Agent projects (same `agent_usage` row) and is capped at 2,000 texts (`LABEL_MAX_ROWS`); the researcher's own key lifts both. Batches of 40 with structured output (effort low); texts are counted before the call so parallel batches cannot pass the cap; failed batches are refunded and retried from the page.
+- **Privacy:** the text column is sent to Anthropic only after the researcher ticks a permission box; Asdaa Lab stores counts only (`label_runs`). The on-device wording on every tool page now names this exception.
+- **Word files without a library:** a small writer on the existing zip code (`src/lib/tools/docx.ts`), APA formats (no leading zero for bounded statistics, p < .001), right to left for Arabic. Arabic sentences avoid number–noun agreement ("بلغ عدد … N") so they read correctly for any count.
+- **Network dates** are read year-first only (as in the sentiment tool); day-first dates are ambiguous across countries.
+
+## 2026-12-22 · A1: the Asdaa Research Agent (plan and build)
+
+Owner's choices (2026-12-06 and 2026-12-22): a daily cap on the host's key (3 new projects per researcher per day, `AGENT_DAILY_PROJECTS`), researchers may use their own key; the plan is edited in place or changed by asking; projects are saved with the account and the built study links back; the agent may build everything the studio has and never publishes. Screen: two columns (plan or built study; the agent's steps and a "tell the agent" box), a live checklist with what and why, a prompt box at the top of the studio home, and a review with summary, to-do list, preview, open, approve or ask for changes.
+
+- **How it runs:** Claude Opus 5.5 on the Messages API with our own studio tools (`src/lib/agent/tools.ts`). The page drives the work one model turn per request and the conversation is kept in `agent_projects`, so no request runs long and every step appears as it happens. A project lock stops two tabs running the same turn.
+- **Plan:** structured output (a fixed JSON schema), effort high. **Build:** tool use, effort medium; tool errors go back to the agent to fix; `finish_build` refuses until the study has an end step, no empty sections, unique variables and text in every study language.
+- **Limits:** 80 model turns per project (`AGENT_MAX_CALLS`); refused requests fall back to another model on the server (`fallbacks: "default"`).
+- **Honesty rules in the instructions:** no invented references or scales, sample size as a reasoned note, consent text marked for the researcher's approved wording, ethics approval stays with the institution.
+- **Local testing:** `AGENT_FAKE=1` (developer's computer only, never on Vercel) replaces the API with a scripted plan and build, so the whole flow can be tried without a key or cost.
+
 ## 2026-12-06 · Phase 6: email, password reset and sharing studies
 
 Owner's choices: build before the mailbox exists; confirmation is soft (needed to publish and share); Viewer and Editor roles, the owner alone deletes and manages sharing; invite emails for people without an account, 14 days.

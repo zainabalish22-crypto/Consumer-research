@@ -1,5 +1,6 @@
 import type { Delimiter, Encoding } from "@/lib/tools/csv";
 import type { SheetOut } from "@/lib/tools/xlsx";
+import type { AnonCounts } from "@/lib/tools/anonymise";
 import type { Sentiment } from "./normalize";
 
 /**
@@ -26,6 +27,10 @@ export type SentimentDataset = {
   resolved: [number, Sentiment][];
   /** Number of accounts replaced with codes, when anonymising was used. */
   anonymised: number;
+  /** What anonymising replaced (accounts, mentions, emails, phone numbers). */
+  anon?: AnonCounts;
+  /** Labels suggested by Claude (the claude_label column), and the rows the researcher checks blind. */
+  auto?: { model: string; labelled: number; skipped: number; at: string; sample?: number[] };
   /** Excel files: the sheet in use, and all sheets so the researcher can switch. */
   sheet?: string;
   sheets?: SheetOut[];

@@ -14,6 +14,8 @@ export type Agreement = {
   matches: number;
   percent: number;
   alpha: number | null;
+  /** Cohen's kappa (two coders, nominal), reported alongside alpha. */
+  kappa: number | null;
   /** Units where the coders disagree. */
   disagreements: number[];
 };
@@ -46,6 +48,16 @@ export function krippendorffNominal(pairs: [Sentiment, Sentiment][]): number | n
   return 1 - ((n - 1) * observed) / expected;
 }
 
+/** Cohen's kappa: agreement beyond chance, with chance taken from each coder's own label shares. */
+export function cohenKappa(pairs: [Sentiment, Sentiment][]): number | null {
+  const n = pairs.length;
+  if (!n) return null;
+  const po = pairs.filter(([a, b]) => a === b).length / n;
+  const pe = CATS.reduce((s, c) => s + (pairs.filter(([a]) => a === c).length / n) * (pairs.filter(([, b]) => b === c).length / n), 0);
+  if (pe === 1) return null;
+  return (po - pe) / (1 - pe);
+}
+
 /** Agreement for two label columns, row by row. `pairs` are (first, second) labels per row. */
 export function agreement(rows: { index: number; a: Sentiment | null; b: Sentiment | null }[]): Agreement {
   const both = rows.filter((r): r is { index: number; a: Sentiment; b: Sentiment } => r.a !== null && r.b !== null);
@@ -55,6 +67,7 @@ export function agreement(rows: { index: number; a: Sentiment | null; b: Sentime
     matches,
     percent: both.length ? (matches / both.length) * 100 : 0,
     alpha: krippendorffNominal(both.map((r) => [r.a, r.b] as [Sentiment, Sentiment])),
+    kappa: cohenKappa(both.map((r) => [r.a, r.b] as [Sentiment, Sentiment])),
     disagreements: both.filter((r) => r.a !== r.b).map((r) => r.index),
   };
 }

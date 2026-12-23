@@ -8,6 +8,7 @@ import { localRepo } from "@/lib/study/localRepo";
 import { onDataChange, repo, type StudyListRow } from "@/lib/study/repo";
 import type { Study } from "@/lib/study/types";
 import { uid } from "@/lib/study/util";
+import { AgentStart } from "@/components/agent/AgentStart";
 import { Button } from "./ui";
 
 const DISMISS_KEY = "asdaa-import-dismissed";
@@ -170,6 +171,8 @@ export function StudioHome() {
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-10 sm:px-8">
       {rows && <ImportBanner existing={rows.map((r) => r.study.id).join(" ")} />}
+
+      <AgentStart />
 
       <div className="grid gap-px overflow-hidden rounded-lg border border-line-2 bg-line-2 md:grid-cols-2">
         {(["form", "shop"] as const).map((k) => (

@@ -152,6 +152,8 @@ export type Study = {
   design?: Design;
   /** The 3D shopping village, when the study has a village step. */
   village?: Village;
+  /** The Research Agent project that built this study, if any. */
+  agentProject?: string;
   createdAt: string;
   updatedAt: string;
 };

@@ -40,6 +40,13 @@ Marketplace or single-brand layout; checkout ends the task; prices, offers, ads,
 - **Sentiment:** done. Add: Excel files; and from a study's Responses, "Analyse sentiment" opens open-ended answers in a **coding screen** (first and second coder), then the usual results.
   - Phase 5 answers (owner, 2026-12-06): labels stay **positive / neutral / negative**. The second coder gets a **private coding link** (no account; can't see Coder 1's labels; the researcher can turn it off). The second coder codes **all answers or a random share the researcher sets**. Coding **saves with the study on the server** as coders go. Working defaults: the researcher is Coder 1; they pick one or more short/long-answer questions; complete responses only; the researcher settles disagreements in the existing review screen, then the usual results and exports.
 
+- Completing both tools (owner, 2026-12-22, asked in popups; built after A1):
+  - **Sentiment, automatic labels:** Claude suggests positive / neutral / negative (English and Gulf Arabic); the researcher reviews and corrects, and the tool reports Claude's agreement with the researcher's labels (kappa). Same daily cap as the agent, or the researcher's own key.
+  - **Anonymise on upload (both tools):** one button replaces usernames, @mentions, emails and phone numbers with codes (A001...) in the browser; the code key downloads separately.
+  - **Network additions (owner: "you decide"):** filters and search on the graph (top N, minimum degree, one community; find an account and highlight its links), community summaries (size, most central accounts, top hashtags, researcher-named), and a time slider when posts have dates. Checking the 4CAT and Communalytic imports waits for real sample files from the owner.
+  - **Write-up (both tools):** a Word file with a methods paragraph and APA-style results tables, in English and Arabic, using only computed numbers, plus the figures.
+  - **Built (2026-12-22, branch `tools-complete`):** all of the above. How the check works: Claude's labels go in `claude_label` (coder 1); the researcher labels a random sample without seeing them in `your_label` (coder 2), so the existing agreement and disagreement screens apply. The network period filter reads year-first dates and Unix timestamps only, like the sentiment tool. Still waiting: real 4CAT and Communalytic files from the owner.
+
 ## Research assistant
 
 Your key covers **30 questions per researcher per day**; researchers can add their own key. Needs `ANTHROPIC_API_KEY` in Vercel.
@@ -64,6 +71,23 @@ For the Dubai Chamber of Digital Economy's **Create AI Agents Championship**: Co
 5. **After real data:** checks data quality (speeders, straight-lining, failed attention checks; exclusions confirmed by the researcher), runs the planned analysis, and drafts methods and results in English and Arabic using only computed numbers and no invented references.
 
 **Build stages:** A1 workspace + plan + build (tools on the studio); A2 simulated pilot; A3 data quality, analysis and drafts; A4 application kit (English pitch deck, demo video script, written answers). The owner registers on the challenge platform themselves. **Order (owner, 2026-11-27): complete the portal (phases 2–6) first, then the award stages A1–A4.**
+
+- A1 answers (owner, 2026-12-06): **daily cap on the owner's key** (default 3 new agent projects per researcher per day, a setting; each covers its plan, revisions and build), researchers may add their own key for more. The plan can be **edited in place or changed by asking** the agent. Projects are **saved with the account**, listed in the studio, and the built study links back to its project. The agent may build **everything the studio has** (welcome, consent, screening, all question types, attention and manipulation checks, experimental design with conditions and quotas, shop or village step when the question needs it, end page, run settings) and never publishes.
+- Working defaults: the agent works by calling studio tools one at a time, each shown as a step (what it did and why); the plan and build each wait for the researcher's approval; the built study is a normal draft the researcher can open in the studio; the plan is written in the language the researcher writes in, and the study's languages are part of the plan; the workspace is English and Arabic like the rest of the site.
+- A1 screen answers (owner, 2026-12-22): **two columns** (plan or built study on the left; the agent's steps and a "tell the agent" box on the right; stacked on a phone). Build steps are a **live checklist**: a tick, what it did and one line on why, details on click, a progress line on top. Researchers start from a **prompt box at the top of the studio home** ("What do you want to find out?"), above New form and New shop; agent projects are listed with the studies. When the build ends: the **summary, a to-do checklist** (what the researcher must still do) and buttons to **preview as a participant, open in the studio, approve the build, or ask for changes**.
+
+## UI/UX across the platform (owner, 2026-12-22)
+
+Asked in popups, platform-wide. Every area gets UI/UX work: the study editor (Flow, Shop, Village), the experiment design tab, responses and downloads, and the analysis tools.
+
+- **Studio theme:** dark by default, with a light/dark switch in the header, remembered per account.
+- **First visit:** a guided tour that highlights each part of the studio the first time a researcher signs in (can be replayed from the account menu).
+- **Phones:** every studio screen designed for phones too, the editor and design tab included (participants already use any device).
+- **Participant pages:** the researcher chooses per question section: all questions on one page (default) or one question at a time.
+- **Flow tab:** a step outline at the side (drag to reorder, click to jump; a dropdown on phones), with the selected step's questions in the main area.
+- **Responses tab:** a dashboard first (completed, unfinished, screened out, per condition and per quota, progress to target), then a chart per question, then individual responses, the table and downloads.
+- **Homepage:** a short headline, a 30-second demo (agent to finished study), the three modules (forms, shop simulator, 3D village) and the analysis tools, then "Create a free account".
+- **Order:** finish A1 first, then the UI/UX stages, starting with **U1: theme switch, phone layouts and the guided tour**; then the editor, responses dashboard, design tab, analysis tools and homepage (each asked about in popups before it is built).
 
 ## Build order
 

@@ -21,3 +21,6 @@ tsconfig.tsbuildinfo
 
 # Old local development database location (now kept outside the project)
 /.data/
+
+# Personal Claude Code settings
+.claude/settings.local.json

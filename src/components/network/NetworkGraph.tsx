@@ -41,13 +41,19 @@ export async function svgToPng(svg: string, width: number, height: number, scale
   }
 }
 
-export type GraphView = { sizeBy: SizeBy; labels: number; community: number; minDegree: number };
-export const DEFAULT_VIEW: GraphView = { sizeBy: "degree", labels: 10, community: 0, minDegree: 0 };
+export type GraphView = { sizeBy: SizeBy; labels: number; community: number; minDegree: number; /** Only the N largest nodes by the size measure; 0 = all. */ top: number };
+export const DEFAULT_VIEW: GraphView = { sizeBy: "degree", labels: 10, community: 0, minDegree: 0, top: 0 };
+const TOP_OPTIONS = [0, 25, 50, 100, 250, 500];
 
 /** Which nodes the current filters show. community 0 = all; 9 = all smaller communities. */
 export function visibility(res: NetworkResult, v: GraphView) {
   const c = res.communities.of;
-  return (i: number) => (v.community === 0 || (v.community === 9 ? c[i] > 8 : c[i] === v.community)) && res.measures[i].degree >= v.minDegree;
+  let top: Set<number> | null = null;
+  if (v.top > 0) {
+    const val = sizeValues(res, v.sizeBy);
+    top = new Set([...val.keys()].sort((a, b) => val[b] - val[a]).slice(0, v.top));
+  }
+  return (i: number) => (v.community === 0 || (v.community === 9 ? c[i] > 8 : c[i] === v.community)) && res.measures[i].degree >= v.minDegree && (!top || top.has(i));
 }
 
 /**
@@ -67,6 +73,9 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
   const [size, setSize] = useState({ w: 800, h: 560 });
   const [busy, setBusy] = useState(false);
   const draw = useRef<() => void>(() => {});
+  const [find, setFind] = useState("");
+  const [findMiss, setFindMiss] = useState(false);
+  const cname = (c: number) => data.names?.[c]?.trim() || t("communityN", { n: c });
 
   const n = res.graph.nodes.length;
   const rad = useMemo(() => radii(res, view.sizeBy, 2.5, 14), [res, view.sizeBy]);
@@ -262,7 +271,7 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
   }, []);
 
   const fileBase = `${fileSlug}-network`;
-  const legend = { title: t("legendTitle"), other: t("otherCommunities"), community: (c: number) => t("communityN", { n: c }) };
+  const legend = { title: t("legendTitle"), other: t("otherCommunities"), community: cname };
   async function download(kind: "png" | "svg") {
     const p = layout.current;
     if (!p) return;
@@ -317,10 +326,27 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
             <option value={0}>{t("allCommunities")}</option>
             {Array.from({ length: Math.min(8, count) }, (_, i) => (
               <option key={i + 1} value={i + 1}>
-                {t("communityN", { n: i + 1 })}
+                {cname(i + 1)}
               </option>
             ))}
             {count > 8 && <option value={9}>{t("otherCommunities")}</option>}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+          <span>{t("topN")}</span>
+          <select
+            value={view.top}
+            onChange={(e) => {
+              cam.current.auto = true;
+              setView({ ...view, top: Number(e.target.value) });
+            }}
+            className={field}
+          >
+            {TOP_OPTIONS.filter((o) => o < n).map((o) => (
+              <option key={o} value={o}>
+                {o === 0 ? t("topAll") : t("topOption", { n: o })}
+              </option>
+            ))}
           </select>
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
@@ -338,6 +364,56 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
           />
         </label>
       </div>
+
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = find.trim().replace(/^[@#]/, "").toLowerCase();
+          if (!q) return;
+          const nodes = res.graph.nodes;
+          let i = nodes.findIndex((v) => v.label.replace(/^[@#]/, "").toLowerCase() === q);
+          if (i < 0) i = nodes.findIndex((v) => v.label.toLowerCase().includes(q));
+          if (i < 0) return setFindMiss(true);
+          setFindMiss(false);
+          if (!show(i)) setView({ ...view, community: 0, minDegree: 0, top: 0 });
+          setSelected(i);
+          const p = layout.current;
+          if (p) {
+            cam.current.auto = false;
+            cam.current.k = Math.max(cam.current.k, 1.5);
+            cam.current.tx = size.w / 2 - p.x[i] * cam.current.k;
+            cam.current.ty = size.h / 2 - p.y[i] * cam.current.k;
+            draw.current();
+          }
+        }}
+      >
+        <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-[13px] font-medium text-mist sm:max-w-sm">
+          <span>{t("findNode")}</span>
+          <input value={find} onChange={(e) => (setFind(e.target.value), setFindMiss(false))} list="net-nodes" className={field} dir="auto" placeholder={t("findPlaceholder")} />
+        </label>
+        <datalist id="net-nodes">
+          {res.graph.nodes.slice(0, 5000).map((v) => (
+            <option key={v.id} value={v.label} />
+          ))}
+        </datalist>
+        <button type="submit" className="min-h-11 rounded-md border border-line-3 px-4 text-sm font-semibold hover:border-photon">
+          {t("findButton")}
+        </button>
+        {selected !== null && (
+          <button type="button" onClick={() => setSelected(null)} className="min-h-11 rounded-md px-3 text-sm text-mist hover:text-photon">
+            {t("clearSelection")}
+          </button>
+        )}
+        <span role="status" className="text-sm text-warn">
+          {findMiss ? t("findNone") : ""}
+        </span>
+      </form>
+      {selected !== null && (
+        <p className="text-sm text-mist" role="status">
+          <bdi className="font-semibold text-photon">{res.graph.nodes[selected].label}</bdi> · {cname(res.communities.of[selected])} · {t("measure.degree")} {res.measures[selected].degree} · {t("selectedTies", { n: res.adj.und[selected].length })}
+        </p>
+      )}
 
       <div ref={wrap} className="relative overflow-hidden rounded-md border border-line-2">
         <canvas
@@ -410,7 +486,7 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
             <p className="mb-1 text-sm font-semibold" dir="auto">
               {hoverNode.label}
             </p>
-            <p className="text-mist">{t("communityN", { n: res.communities.of[hover.i] })}</p>
+            <p className="text-mist">{cname(res.communities.of[hover.i])}</p>
             <p className="text-mist" dir="ltr">
               {t("measure.degree")}: {m.degree} · {t("measure.betweenness")}: {m.betweenness.toFixed(4)}
             </p>
@@ -427,7 +503,7 @@ export function NetworkGraph({ data, res, view, setView, fileSlug }: { data: Net
           {Array.from({ length: Math.min(8, count) }, (_, i) => (
             <li key={i} className="flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-full" style={{ background: colourOf(i + 1, true) }} aria-hidden="true" />
-              {t("communityN", { n: i + 1 })}
+              {cname(i + 1)}
             </li>
           ))}
           {count > 8 && (
