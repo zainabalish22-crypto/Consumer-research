@@ -1005,12 +1005,19 @@
       "noteFile": "Data",
       "noteMethod": [
         "How the figures were produced",
-        "Only labels in the label columns are counted: the researcher's own, or labels Claude suggested and the researcher checked on a sample (see the agreement).",
+        "Only texts with a readable label in the label column are counted.",
         "Net sentiment is the share of positive texts minus negative texts, from -1 to +1; numeric labels are averaged as given.",
         "Groups are compared with a chi-square test of independence on counts of positive, neutral and negative texts; Cramér's V gives the strength of association."
       ],
+      "noteClaude": {
+        "labelled": "Claude (Anthropic; {models}) suggested the labels. Number of texts labelled: {n}.",
+        "full": "The researcher labelled a random sample of these texts in a check that hides Claude's labels until it is finished (number of texts: {k}; see the agreement).",
+        "part": "The researcher did not finish the check on a random sample, which hides Claude's labels until it is finished (labelled {k} of {size}; see the agreement).",
+        "second": "Claude's labels were compared with a second label column in the data (texts with both labels: {k}; see the agreement).",
+        "none": "Claude's labels were not checked against a human coder. Label a random sample on the upload step before using these results."
+      },
       "noteAgreement": "Agreement between coders",
-      "noteNone": "No second coder was used, so agreement was not measured.",
+      "noteNone": "No texts had labels from two coders, so agreement was not measured.",
       "noteAlpha": "Krippendorff's alpha",
       "notePercent": "simple agreement",
       "noteCounts": "Counts",
@@ -1018,7 +1025,7 @@
       "noteMean": "Mean score",
       "noteCautions": [
         "Cautions",
-        "The labels are the researcher's responsibility; the tool only counts and compares them.",
+        "The labels are the researcher's responsibility.",
         "Small groups give unstable figures; check the group sizes before reading differences.",
         "A significant difference shows the groups differ, not why."
       ],

@@ -14,6 +14,7 @@ Husain's choice: fix the ten problems found when reviewing `tools-complete`, in 
 - **Permission to send texts to Claude** is for one text column of one sheet, and is asked for again when either changes.
 - **Blind check:** Claude's column is hidden in the preview until the check is complete.
 - **Community names** are cleared whenever the network is rebuilt, because community numbers then belong to other groups.
+- **Sentiment method note** (Husain's choice, after the ten): it names the models that answered and says whether Claude's labels were checked in full, in part, against a second label column, or not at all. It always said "checked on a sample" before. The Word draft and the note use the same test (`claudeCheckState`), and speak of two coders only when some texts have both labels. The check hides Claude's labels until it is finished; the answers can still be changed afterwards.
 - **Word drafts** name the models that answered, say what the weight of a tie is for each kind of network, name the hashtags left out for being too common, count only posts that really gave a tie, and describe Claude's labels next to a human coder's without calling it a blind check. Right-to-left paragraphs carry no alignment: Word reads `right` there as the left side.
 
 ## 2026-12-23 · AI-native development setup

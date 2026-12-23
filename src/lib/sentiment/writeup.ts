@@ -28,6 +28,16 @@ export type SentimentWriteupInput = {
 /** skipped: over the tool's limit; unlabelled: no usable label from the model. */
 type ClaudeUse = { models: string[]; labelled: number; skipped: number; unlabelled: number; sample: number };
 
+/**
+ * How Claude's labels were checked: the blind sample finished or only partly done, compared with
+ * a second label column instead, or not at all. The method note uses it too, so both say the same.
+ */
+export function claudeCheckState(sample: number, ag: Agreement | null, secondCoder: boolean): "full" | "part" | "second" | "none" {
+  if (!ag || ag.pairs === 0) return "none";
+  if (secondCoder) return "second";
+  return ag.pairs < sample ? "part" : "full";
+}
+
 type L = "en" | "ar";
 const it = (text: string): Run => ({ text, i: true });
 const tx = (text: string): Run => ({ text });
@@ -151,9 +161,10 @@ export function sentimentWriteup(x: SentimentWriteupInput, lang: L): Block[] {
   const coding: Run[] = [];
   if (x.auto) {
     coding.push(...w.claude(x.auto), tx(" "));
-    if (x.ag && x.ag.pairs > 0) coding.push(...(x.secondCoder ? w.claudeHuman(x.ag) : w.claudeCheck(x.ag.pairs, x.auto.sample, x.ag)));
-    else coding.push(...w.claudeNoCheck);
-  } else if (x.ag && x.secondCoder) coding.push(...w.twoCoders(x.ag));
+    const state = claudeCheckState(x.auto.sample, x.ag, x.secondCoder);
+    if (!x.ag || state === "none") coding.push(...w.claudeNoCheck);
+    else coding.push(...(state === "second" ? w.claudeHuman(x.ag) : w.claudeCheck(x.ag.pairs, x.auto.sample, x.ag)));
+  } else if (x.ag && x.ag.pairs > 0) coding.push(...w.twoCoders(x.ag));
   else coding.push(...w.oneCoder);
   if (x.ag && x.ag.disagreements.length) {
     if (x.resolvedCount) coding.push(...w.resolved(x.resolvedCount));

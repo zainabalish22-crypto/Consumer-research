@@ -24,6 +24,7 @@ No separate spec: every item is a defect with one clear right behaviour.
 - `ClaudeLabels.tsx`: a run reads and writes the current table (today, anonymising during a run keeps sending the original texts and is undone at the end), and stops before the next batch when the table or text column changes. It records the models that answered.
 - `labels.ts`: on the site's key a batch stays counted once Claude has answered, even if the answer is unusable, and is given back only when the call itself fails; 5 extra batches per run cover retries. An unusable answer is asked for once more, then those texts stay unlabelled; declined texts stay unlabelled too; when the allowance ends the page keeps what it has. `<text>` tags are stripped until none is left.
 - `writeup.ts`, `SentimentExport.tsx`: the models that answered; how many texts were labelled and how many were not; how much of the random sample was checked; the Claude wording only when Claude's column is the label in use.
+- Added after the ten, at Husain's request: the sentiment method note (`exporter.ts`, `noteClaude` in the messages) says how Claude's labels were really checked, from the same test as the Word draft.
 
 **E. Network tool (4, 5)**
 - Names are cleared where the network is rebuilt (`NetworkResults` on a new period, `NetworkUpload` on any change). The period panel says so when names exist.
