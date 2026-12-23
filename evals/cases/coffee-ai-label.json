@@ -4,11 +4,13 @@
   "language": "en",
   "question": "Does an 'AI-generated' label on a coffee advert change what people buy?",
   "expect": {
-    "steps": ["welcome", "consent", "screening", "media", "village", "questions", "end"],
+    "steps": ["welcome", "consent", "questions", "media", "village", "questions", "end"],
+    "screening": "the first questions step: 18 or over and a student, or the study ends politely; gender is asked for the quota",
     "factors": [
-      { "name": "disclosure", "type": "between", "levels": 2 },
-      { "name": "brand", "type": "within", "levels": 3 }
+      { "name": "disclosure", "kind": "between", "levels": 2 },
+      { "name": "brand", "kind": "within", "levels": 3 }
     ],
+    "quotas": "gender: 135 women, 135 men",
     "conditionalSteps": "a disclosure note shown only to the label group",
     "repeatedSection": "trust questions repeated per brand with {brand} in the wording",
     "manipulationCheck": true,

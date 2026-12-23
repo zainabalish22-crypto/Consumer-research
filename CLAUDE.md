@@ -7,7 +7,7 @@ Free, bilingual (Arabic and English) research platform for media, communication 
 - Advisor: Claude Fable 5.2. Use the `planner` subagent before implementing anything without an accepted plan, and the `reviewer` subagent before reporting a change done. `advisorModel` is also set to Fable while Claude Code still offers the advisor tool (it is switched off on 5 January 2027); the subagents keep the advisor role after that.
 
 ## Commands
-- Install: `npm install`
+- Install: `npm install` with npm 11 (`npm install -g npm@11`); npm 10, which comes with Node 22, rewrites `package-lock.json`.
 - Dev: `npm run dev` (http://localhost:3000). Without `DATABASE_URL` it uses a local PGlite database; without `BLOB_READ_WRITE_TOKEN` media go to a local folder.
 - Research Agent without a key: `AGENT_FAKE=1 npm run dev` (never on Vercel).
 - Lint: `npm run lint` (no errors)

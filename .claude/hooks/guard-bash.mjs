@@ -1,4 +1,4 @@
-// PreToolUse hook for Bash: blocks pushes to main, force pushes and production deploys.
+// PreToolUse hook for Bash: blocks pushes to main, force pushes, merging pull requests and production deploys.
 // Exit 2 blocks the command and shows the message to Claude.
 import { execSync } from "node:child_process";
 
@@ -27,6 +27,9 @@ const currentBranch = () => {
 
 for (const part of cmd.split(/&&|\|\||;|\n/)) {
   const c = part.trim();
+  if (/^gh\s+pr\s+((-R|--repo)[\s=]\S+\s+)?merge\b/.test(c) || /^gh\s+api\b.*\/pulls\/\d+\/merge\b/.test(c)) {
+    block("Merging pull requests is blocked here. Husain reviews and merges on GitHub.");
+  }
   if (!/^git\s+push\b/.test(c)) continue;
   if (/\s(--force|-f|--force-with-lease)\b/.test(c)) {
     block("Force pushes are blocked. Push a new commit instead.");

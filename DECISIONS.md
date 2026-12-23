@@ -7,8 +7,8 @@ Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the f
 Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.
 
 - **Working loop:** each change starts as a folder in `intent/`, and is reviewed against `REVIEW.md` before its pull request (`intent/README.md`).
-- **Guards:** hooks in `.claude/hooks/` stop the usual ways Claude Code could push to `main`, force push or deploy to production, and stop its edit tools from changing environment files, the lockfile and `public/proto/`. They are a reminder, not a barrier: they miss some forms of a push, do not stop a pull request being merged from the command line, and do not stop shell commands from writing to those files. Branch protection on GitHub is still to come (`intent/2026-12-tests-and-ci/`).
-- **CI:** lint, type check and production build on every pull request. It installs npm 11 first, because `package-lock.json` is written by npm 11 and the npm 10 bundled with Node 22 rejects it.
+- **Guards:** hooks in `.claude/hooks/` stop the usual ways Claude Code could push to `main`, force push, merge a pull request or deploy to production, and stop its edit tools from changing environment files, the lockfile and `public/proto/`. They are a reminder, not a barrier: they miss some forms of these commands and do not stop shell commands from writing to those files. Branch protection on GitHub is still to come (`intent/2026-12-tests-and-ci/`).
+- **CI:** lint, type check and production build on every pull request. It installs npm 11 first, because `package-lock.json` is written by npm 11 and the npm 10 bundled with Node 22 rejects it. `package.json` warns anyone using an older npm (`devEngines`).
 
 ## 2026-12-22 · Completing the sentiment and network tools
 
