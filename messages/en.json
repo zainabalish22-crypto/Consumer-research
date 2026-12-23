@@ -1040,7 +1040,11 @@
         "texts": "texts",
         "rows": "rows",
         "columns": "columns",
-        "disagreements": "disagreements"
+        "disagreements": "disagreements",
+        "positive": "positive",
+        "neutral": "neutral",
+        "negative": "negative",
+        "comma": ", "
       },
       "noData": "No data is loaded.",
       "noDataAction": "Upload a file first. Uploaded files are kept only while the page is open.",

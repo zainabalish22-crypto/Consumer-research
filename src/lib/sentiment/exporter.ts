@@ -14,7 +14,7 @@ export type Strings = {
   sentiment: Record<Sentiment, string>;
   summary: { metric: string; value: string; group: string; n: string; mean: string; positive: string; neutral: string; negative: string };
   metrics: { texts: string; net: string; alpha: string; percent: string; pairs: string; disagreements: string; left: string; test: string; p: string; v: string };
-  note: { title: string; generated: string; file: string; method: string[]; /** Who gave the labels and how they were checked, when Claude suggested them. */ claude: string[]; agreement: string; alphaReading: Record<ReturnType<typeof readAlpha>, string>; cautions: string[]; none: string; labels: { counts: string; net: string; mean: string; alpha: string; percent: string; texts: string; rows: string; columns: string; disagreements: string } };
+  note: { title: string; generated: string; file: string; method: string[]; /** Who gave the labels and how they were checked, when Claude suggested them. */ claude: string[]; agreement: string; alphaReading: Record<ReturnType<typeof readAlpha>, string>; cautions: string[]; none: string; labels: { counts: string; net: string; mean: string; alpha: string; percent: string; texts: string; rows: string; columns: string; disagreements: string; positive: string; neutral: string; negative: string; comma: string } };
 };
 
 /** One row per uploaded row, including blank and unrecognised ones, with a status column. */
@@ -81,13 +81,15 @@ export function summaryRows(d: DatasetInput, records: Rec[], numeric: boolean, a
 /** Plain-language methods note, to adapt for a methods chapter. */
 export function methodNote(d: DatasetInput, total: { n: number; counts: Counts; mean: number }, ag: Agreement | null, numeric: boolean, s: Strings, when: string): string {
   const lines: string[] = [];
-  lines.push(`# ${s.note.title}`, "", `${s.note.generated}: ${when}`, `${s.note.file}: ${d.header.length} ${s.note.labels.columns}, ${d.rows.length} ${s.note.labels.rows}`, "");
+  const L = s.note.labels;
+  // Written as "label number", so Arabic reads correctly for any count.
+  const list = (...parts: [string, number][]) => parts.map(([label, n]) => `${label} ${n}`).join(L.comma);
+  lines.push(`# ${s.note.title}`, "", `${s.note.generated}: ${when}`, `${s.note.file}: ${list([L.columns, d.header.length], [L.rows, d.rows.length])}`, "");
   lines.push(`## ${s.note.method[0]}`, "", ...[s.note.method[1], ...s.note.claude, ...s.note.method.slice(2)].map((m) => `- ${m}`), "");
   lines.push(`## ${s.note.agreement}`, "");
-  const L = s.note.labels;
-  if (ag && ag.pairs > 0) lines.push(`- ${L.alpha}: ${ag.alpha === null ? s.note.alphaReading.none : `${ag.alpha.toFixed(3)} (${s.note.alphaReading[readAlpha(ag.alpha)]})`}`, `- ${ag.percent.toFixed(1)}% ${L.percent} (${ag.pairs} ${L.texts}, ${ag.disagreements.length} ${L.disagreements})`);
+  if (ag && ag.pairs > 0) lines.push(`- ${L.alpha}: ${ag.alpha === null ? s.note.alphaReading.none : `${ag.alpha.toFixed(3)} (${s.note.alphaReading[readAlpha(ag.alpha)]})`}`, `- ${L.percent}: ${ag.percent.toFixed(1)}% (${list([L.texts, ag.pairs], [L.disagreements, ag.disagreements.length])})`);
   else lines.push(`- ${s.note.none}`);
-  lines.push("", `## ${L.counts}`, "", `- ${total.n}: positive ${total.counts.positive}, neutral ${total.counts.neutral}, negative ${total.counts.negative}`, `- ${numeric ? L.mean : L.net}: ${total.mean.toFixed(3)}`, "");
+  lines.push("", `## ${L.counts}`, "", `- ${list([L.texts, total.n], [L.positive, total.counts.positive], [L.neutral, total.counts.neutral], [L.negative, total.counts.negative])}`, `- ${numeric ? L.mean : L.net}: ${total.mean.toFixed(3)}`, "");
   lines.push(`## ${s.note.cautions[0]}`, "", ...s.note.cautions.slice(1).map((c) => `- ${c}`), "");
   return lines.join("\n");
 }
