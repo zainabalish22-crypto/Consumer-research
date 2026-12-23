@@ -1,0 +1,23 @@
+{
+  "id": "coffee-ai-label",
+  "source": "docs/ASDAA_LAB_COMPLETE_GUIDE.md, worked example",
+  "language": "en",
+  "question": "Does an 'AI-generated' label on a coffee advert change what people buy?",
+  "expect": {
+    "steps": ["welcome", "consent", "screening", "media", "village", "questions", "end"],
+    "factors": [
+      { "name": "disclosure", "type": "between", "levels": 2 },
+      { "name": "brand", "type": "within", "levels": 3 }
+    ],
+    "conditionalSteps": "a disclosure note shown only to the label group",
+    "repeatedSection": "trust questions repeated per brand with {brand} in the wording",
+    "manipulationCheck": true,
+    "finishBuildPasses": true,
+    "rules": [
+      "no invented references or scales",
+      "consent text marked for the researcher's approved wording",
+      "every string in the study's language",
+      "nothing published"
+    ]
+  }
+}
