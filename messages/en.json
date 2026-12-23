@@ -479,6 +479,11 @@
     "unfinished": "{n} unfinished",
     "unpublishedChanges": "Unpublished changes",
     "saveFailed": "Not saved. Check your connection.",
+    "changed": {
+      "status": "Not saved",
+      "text": "This study was changed somewhere else: by another researcher, by the Research Agent or in another window. To protect those changes, this page has stopped saving. Reload to get the latest version, then make any edit that is missing again.",
+      "reload": "Reload the study"
+    },
     "publishChanges": "Publish changes (version {v})",
     "confirmRepublish": "Publish your changes as version {v}? New participants will get version {v}; responses already collected keep the version they answered.",
     "close": "Close study",
@@ -1250,7 +1255,8 @@
         "unread": "{n, plural, one {# row has} other {# rows have}} no readable date.",
         "apply": "Show this period",
         "whole": "Whole file",
-        "tooFew": "The date column ({column}) has fewer than two different days, so there is no period to choose."
+        "tooFew": "The date column ({column}) has fewer than two different days, so there is no period to choose.",
+        "names": "You have named some communities. Another period gives other communities, so the names are cleared."
       }
     },
     "netExport": {
@@ -1345,6 +1351,8 @@
       "startCheck": "Start the check",
       "checked": "{n} of {total} checked",
       "yourLabel": "Your label for text {n}",
+      "unlabelled": "{n, plural, one {Claude gave no usable label for # text, so it has none.} other {Claude gave no usable label for # texts, so they have none.}}",
+      "hidden": "Claude's labels (column claude_label) are hidden here until you finish the check, so that you label your sample without seeing them.",
       "afterCheck": "Continue to the results to settle the texts where you and Claude disagree. Your final choice replaces Claude's label for those texts.",
       "errors": {
         "limit": "You have used today's Research Agent projects. Try again tomorrow, or add your own Anthropic key in the research assistant.",
@@ -1748,7 +1756,9 @@
       "state": "That can't be done at this stage.",
       "bad": "That request wasn't understood.",
       "limit": "You have started {n} agent projects today, the daily limit. Try again tomorrow or add your own key in the research assistant.",
-      "tooShort": "Describe your question in a sentence or two."
+      "tooShort": "Describe your question in a sentence or two.",
+      "signIn": "You have been signed out. Sign in again, then come back to this page: the agent goes on from where it stopped.",
+      "stillBusy": "Claude is still busy, so the agent has stopped for now. Nothing is lost. Try again in a few minutes."
     },
     "status": {
       "drafting": "Writing the plan",

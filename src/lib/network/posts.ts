@@ -70,6 +70,8 @@ export function graphFromPosts(header: string[], rows: string[][], mapping: Post
 
   const tagUsers = new Map<string, Set<string>>();
   const tagLabel = new Map<string, string>();
+  /** The hashtags of each post, to count the posts that gave ties. */
+  const tagged: string[][] = [];
   for (const r of rows) {
     const raw = (r[iA] ?? "").trim().replace(/^@+/, "");
     if (!raw) {
@@ -104,9 +106,10 @@ export function graphFromPosts(header: string[], rows: string[][], mapping: Post
         if (kind === "accountHashtag") {
           node(`#${k}`, tagLabel.get(k)!, "hashtag");
           tie(a, `#${k}`);
+          tied = true;
         }
-        tied = true;
       }
+      if (kind === "sharedHashtags" && tags.length) tagged.push(tags.map((h) => h.toLowerCase()));
     }
     if (tied) report.withTies++;
   }
@@ -121,6 +124,9 @@ export function graphFromPosts(header: string[], rows: string[][], mapping: Post
       const list = [...users].sort();
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) tie(list[i], list[j]);
     }
+    // A post counts when another account used one of its hashtags and that hashtag was kept.
+    const ties = (k: string) => tagUsers.get(k)!.size > 1 && tagUsers.get(k)!.size <= HASHTAG_LIMIT;
+    report.withTies = tagged.filter((tags) => tags.some(ties)).length;
     report.bigHashtags.sort((x, y) => y.accounts - x.accounts);
   }
 

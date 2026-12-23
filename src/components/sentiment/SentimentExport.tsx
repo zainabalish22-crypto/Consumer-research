@@ -6,11 +6,10 @@ import { Link } from "@/i18n/navigation";
 import { buildRecords, compare, GROUP_KEYS, summarise } from "@/lib/sentiment/aggregate";
 import { sentimentWriteup } from "@/lib/sentiment/writeup";
 import { DOCX_TYPE, writeDocx } from "@/lib/tools/docx";
-import { CHECK_COL } from "./ClaudeLabels";
 import { agreementOf, byRow } from "./SentimentReview";
 import { dataCsv, dataRows, methodNote, summaryCsv, summaryRows, type Strings } from "@/lib/sentiment/exporter";
 import { noteRows, writeXlsx, XLSX_TYPE } from "@/lib/tools/xlsx";
-import { getDataset, type SentimentDataset } from "@/lib/sentiment/session";
+import { CHECK_COL, CLAUDE_COL, getDataset, type SentimentDataset } from "@/lib/sentiment/session";
 
 const panel = "flex flex-col gap-4 rounded-lg border border-line-2 bg-carbon p-6";
 const h2 = "font-display text-xl";
@@ -107,7 +106,8 @@ export function SentimentExport() {
         numeric,
         leftOut,
         ag,
-        auto: data.auto ? { model: data.auto.model, labelled: data.auto.labelled, checked: ag?.pairs ?? 0 } : undefined,
+        // Only while Claude's column is the label in use; the researcher may have chosen another.
+        auto: data.auto && data.mapping.label === CLAUDE_COL ? { ...data.auto, sample: data.auto.sample?.length ?? 0 } : undefined,
         secondCoder: !!data.mapping.label2 && data.mapping.label2 !== CHECK_COL,
         resolvedCount: data.resolved.length,
         comparisons: GROUP_KEYS.filter((k) => data.mapping[k]).map((k) => compare(built.records, k, numeric)),

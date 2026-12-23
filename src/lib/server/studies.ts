@@ -25,7 +25,8 @@ export const canEdit = (r: Role | null): r is "owner" | "editor" => r === "owner
 export type StudyMeta = { publishedVersion: number | null; publishedAt?: string; changedSincePublish: boolean };
 /** The researcher's role, and the owner's email when the study is shared with them. */
 export type StudyAccess = { role: Role; owner?: string };
-export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess };
+/** rev marks this exact state of the study, for saving without overwriting someone else's change. */
+export type StudyRow = { study: Study; meta: StudyMeta; access: StudyAccess; rev: string };
 
 /** The researcher's role on a study, or null when they have none. */
 export async function roleOf(userId: string, studyId: string): Promise<Role | null> {
@@ -34,7 +35,7 @@ export async function roleOf(userId: string, studyId: string): Promise<Role | nu
   return rows.find((r) => r.role === "owner")?.role ?? rows[0]?.role ?? null;
 }
 
-type Row = { id: string; owner_id: string; data: Study; published_version: number | null; published_at: unknown; updated_at: unknown; content_updated_at: unknown; created_at: unknown };
+type Row = { id: string; owner_id: string; rev: string; data: Study; published_version: number | null; published_at: unknown; updated_at: unknown; content_updated_at: unknown; created_at: unknown };
 
 function toStudy(r: Row & { role?: Role; owner_email?: string }): StudyRow {
   const updated = iso(r.updated_at)!;
@@ -46,6 +47,7 @@ function toStudy(r: Row & { role?: Role; owner_email?: string }): StudyRow {
     study: { ...r.data, settings: { ...DEFAULT_SETTINGS, ...r.data.settings }, updatedAt: updated, createdAt: iso(r.created_at)! },
     meta: { publishedVersion: r.published_version, publishedAt: published, changedSincePublish: changed },
     access: r.role && r.role !== "owner" ? { role: r.role, owner: r.owner_email } : { role: "owner" },
+    rev: r.rev,
   };
 }
 
@@ -54,7 +56,7 @@ function toStudy(r: Row & { role?: Role; owner_email?: string }): StudyRow {
 /** The researcher's own studies and those shared with them, newest first. */
 export async function listStudies(userId: string) {
   const rows = await sql<Row & { completed: number; unfinished: number; role: Role; owner_email: string }>`
-    select s.*, a.role, u.email as owner_email,
+    select s.*, s.updated_at::text as rev, a.role, u.email as owner_email,
       (select count(*)::int from sessions_run r where r.study_id = s.id and not r.test and r.status = 'completed') as completed,
       (select count(*)::int from sessions_run r where r.study_id = s.id and not r.test and r.status = 'active') as unfinished
     from (select id as study_id, 'owner' as role from studies where owner_id = ${userId}
@@ -68,40 +70,55 @@ export async function listStudies(userId: string) {
 export async function getStudy(userId: string, id: string): Promise<StudyRow | null> {
   const role = await roleOf(userId, id);
   if (!role) return null;
-  const rows = await sql<Row & { owner_email: string }>`select s.*, u.email as owner_email from studies s join users u on u.id = s.owner_id where s.id = ${id}`;
+  const rows = await sql<Row & { owner_email: string }>`select s.*, s.updated_at::text as rev, u.email as owner_email from studies s join users u on u.id = s.owner_id where s.id = ${id}`;
   return rows[0] ? toStudy({ ...rows[0], role }) : null;
 }
 
+/** What a save is based on: the state that was read, and the open editor saving it, if any. */
+export type SaveFrom = { rev: string; by?: string };
+
 /**
- * Creates a draft (as its owner) or saves one the researcher may edit. Returns false when the
- * id belongs to someone else or the researcher may only view it.
+ * Creates a draft (as its owner) or saves one the researcher may edit. "forbidden" when the id
+ * belongs to someone else or the researcher may only view it. With "from", the save goes
+ * through only if nobody else has saved since; otherwise "changed", and nothing is written.
  */
-export async function saveStudy(userId: string, study: Study): Promise<boolean> {
+export async function saveStudy(userId: string, study: Study, from?: SaveFrom): Promise<"saved" | "changed" | "forbidden"> {
   const role = await roleOf(userId, study.id);
-  if (role === "viewer") return false;
+  if (role === "viewer" || (!role && from)) return "forbidden";
   if (!role) {
     const rows = await sql<{ id: string }>`insert into studies (id, owner_id, data) values (${study.id}, ${userId}, ${json(study)}::jsonb) on conflict (id) do nothing returning id`;
-    return rows.length > 0;
+    return rows.length > 0 ? "saved" : "forbidden";
   }
-  await sql`update studies set data = ${json(study)}::jsonb, updated_at = now(),
+  const rev = from?.rev ?? null;
+  const by = from?.by ?? null;
+  const rows = await sql`update studies set data = ${json(study)}::jsonb, updated_at = now(), saved_by = ${by},
       content_updated_at = case when (data - 'settings' - 'updatedAt' - 'status' - 'version') is distinct from (${json(study)}::jsonb - 'settings' - 'updatedAt' - 'status' - 'version')
         then now() else content_updated_at end
-    where id = ${study.id}`;
-  return true;
+    where id = ${study.id} and (${rev}::timestamptz is null or updated_at = ${rev}::timestamptz or saved_by = ${by})
+    returning id`;
+  return rows.length > 0 ? "saved" : "changed";
 }
 
 export async function deleteStudy(ownerId: string, id: string) {
   await sql`delete from studies where id = ${id} and owner_id = ${ownerId}`;
 }
 
-/** Freezes the current draft as the next version; participants receive the newest version. */
-export async function publishStudy(userId: string, id: string): Promise<StudyRow | null> {
-  const current = await getStudy(userId, id);
-  if (!current || !canEdit(current.access.role)) return null;
-  const version = (current.meta.publishedVersion ?? 0) + 1;
-  const snapshot: Study = { ...current.study, status: "published", version };
-  await sql`insert into study_versions (study_id, version, data) values (${id}, ${version}, ${json(snapshot)}::jsonb)`;
-  await sql`update studies set data = ${json(snapshot)}::jsonb, published_version = ${version}, published_at = now(), updated_at = now(), content_updated_at = now() where id = ${id}`;
+/**
+ * Freezes the current draft as the next version; participants receive the newest version. One
+ * statement, so a change saved at the same moment is neither lost nor published unseen: with
+ * "from", "changed" when someone else has saved since the researcher last saw the study.
+ */
+export async function publishStudy(userId: string, id: string, from?: SaveFrom): Promise<StudyRow | "changed" | null> {
+  if (!canEdit(await roleOf(userId, id))) return null;
+  const rev = from?.rev ?? null;
+  const by = from?.by ?? null;
+  const rows = await sql`with s as (
+      update studies set published_version = coalesce(published_version, 0) + 1, published_at = now(), updated_at = now(), content_updated_at = now(), saved_by = ${by},
+        data = data || jsonb_build_object('status', 'published', 'version', coalesce(published_version, 0) + 1)
+      where id = ${id} and (${rev}::timestamptz is null or updated_at = ${rev}::timestamptz or saved_by = ${by})
+      returning id, published_version, data)
+    insert into study_versions (study_id, version, data) select id, published_version, data from s returning version`;
+  if (!rows.length) return "changed";
   return getStudy(userId, id);
 }
 

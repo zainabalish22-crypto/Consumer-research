@@ -132,7 +132,17 @@ export function NetworkResults() {
 
   return (
     <div className="flex flex-col gap-4">
-      {data.time && <PeriodPanel data={data} onApply={(next) => (setNetwork(next), setData(next))} />}
+      {/* Another period is another network, whose communities the names don't belong to. */}
+      {data.time && (
+        <PeriodPanel
+          data={data}
+          onApply={(d) => {
+            const next = { ...d, names: undefined };
+            setNetwork(next);
+            setData(next);
+          }}
+        />
+      )}
 
       <section className={panel} aria-labelledby="sum-h">
         <h2 id="sum-h" className={h2}>

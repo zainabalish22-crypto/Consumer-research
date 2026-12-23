@@ -40,7 +40,9 @@ export function writeDocx(doc: DocxInput): Uint8Array {
       .join("");
   };
   const para = (content: string, ppr = "") => `<w:p><w:pPr>${ppr}${rtl ? "<w:bidi/>" : ""}</w:pPr>${content}</w:p>`;
-  const align = (a: "center" | "start") => (a === "center" ? `<w:jc w:val="center"/>` : `<w:jc w:val="${rtl ? "right" : "left"}"/>`);
+  // In a right-to-left paragraph Word reads "right" as the line's end, the left side. Without an
+  // alignment such a paragraph starts at the right, as Arabic should.
+  const align = (a: "center" | "start") => (a === "center" ? `<w:jc w:val="center"/>` : rtl ? "" : `<w:jc w:val="left"/>`);
   const single = `<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>`;
 
   const media: { name: string; data: Uint8Array }[] = [];

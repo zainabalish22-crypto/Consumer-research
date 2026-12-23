@@ -16,14 +16,17 @@ export type SentimentWriteupInput = {
   leftOut: number;
   /** Agreement between the two label columns, when there were two. */
   ag: Agreement | null;
-  /** Labels suggested by Claude, and the size of the researcher's blind check. */
-  auto?: { model: string; labelled: number; checked: number };
+  /** Labels suggested by Claude: which models answered, how many texts, and the size of the random sample drawn for the blind check (0 when none was). */
+  auto?: ClaudeUse;
   /** True when the second label column is a human second coder (not the blind check). */
   secondCoder: boolean;
   resolvedCount: number;
   comparisons: Comparison[];
   when: string;
 };
+
+/** skipped: over the tool's limit; unlabelled: no usable label from the model. */
+type ClaudeUse = { models: string[]; labelled: number; skipped: number; unlabelled: number; sample: number };
 
 type L = "en" | "ar";
 const it = (text: string): Run => ({ text, i: true });
@@ -42,8 +45,12 @@ const W = {
     data: "Data",
     dataP: (n: number, counted: number, left: number) => [tx(`The data set contained ${n} texts [describe the source, the period and how the texts were collected or sampled]. `), tx(`${counted} texts with a readable sentiment label were analysed`), tx(left ? `; ${left} were left out because they had no label or a label that could not be read.` : ".")],
     coding: "Sentiment coding",
-    claude: (model: string, labelled: number) => [tx(`Each text was labelled as positive, neutral or negative by a large language model (Claude, Anthropic; model ${model}), which was instructed to judge the sentiment the writer expressed, reading Arabic dialects and sarcasm as a native speaker would. ${labelled} texts were labelled this way.`)],
-    claudeCheck: (k: number, ag: Agreement) => [tx(`To check these labels, the researcher independently labelled a random sample of ${k} texts without seeing the model's labels. Agreement between the model and the researcher was `), it("κ"), tx(` = ${ag.kappa === null ? "n/a" : bounded(ag.kappa)} (Cohen's kappa; Krippendorff's `), it("α"), tx(` = ${ag.alpha === null ? "n/a" : bounded(ag.alpha)}; ${pct(ag.percent)} simple agreement).`)],
+    claude: (c: ClaudeUse) => [
+      tx(`The texts were labelled as positive, neutral or negative by a large language model (Claude, Anthropic; ${c.models.length > 1 ? "models" : "model"} ${c.models.join(", ")}), which was instructed to judge the sentiment the writer expressed, reading Arabic dialects and sarcasm as a native speaker would. ${c.labelled} texts were labelled this way`),
+      tx(`${c.skipped ? `; ${c.skipped} were not labelled because they were over the tool's limit` : ""}${c.unlabelled ? `; the model gave no usable label for ${c.unlabelled}` : ""}.`),
+    ],
+    claudeCheck: (k: number, size: number, ag: Agreement) => [tx(`To check these labels, the researcher independently labelled ${k < size ? `${k} texts from a random sample of ${size}` : `a random sample of ${k} texts`} without seeing the model's labels${k < size ? " [complete the check, or explain why it was not completed]" : ""}. Agreement between the model and the researcher was `), it("κ"), tx(` = ${ag.kappa === null ? "n/a" : bounded(ag.kappa)} (Cohen's kappa; Krippendorff's `), it("α"), tx(` = ${ag.alpha === null ? "n/a" : bounded(ag.alpha)}; ${pct(ag.percent)} simple agreement).`)],
+    claudeHuman: (ag: Agreement) => [tx(`A human coder also labelled texts [describe the coder and their training, and whether they saw the model's labels]. Of the ${ag.pairs} texts with both labels, the model and the coder agreed on ${pct(ag.percent)} (Krippendorff's `), it("α"), tx(` = ${ag.alpha === null ? "n/a" : bounded(ag.alpha)}; Cohen's `), it("κ"), tx(` = ${ag.kappa === null ? "n/a" : bounded(ag.kappa)}).`)],
     claudeNoCheck: [tx("[The model's labels were not checked against a human coder. Label a random sample on the upload step and report the agreement before using these results.]")],
     twoCoders: (ag: Agreement) => [tx(`Two coders labelled the texts independently [describe the coders and their training]. Of the ${ag.pairs} texts both coders labelled, they agreed on ${pct(ag.percent)} (Krippendorff's `), it("α"), tx(` = ${ag.alpha === null ? "n/a" : bounded(ag.alpha)}; Cohen's `), it("κ"), tx(` = ${ag.kappa === null ? "n/a" : bounded(ag.kappa)}).`)],
     oneCoder: [tx("The texts were labelled by [the researcher / a trained coder]. A second coder was not used, so agreement between coders was not measured.")],
@@ -86,8 +93,12 @@ const W = {
     data: "البيانات",
     dataP: (n: number, counted: number, left: number) => [tx(`بلغ عدد النصوص في مجموعة البيانات ${n} [صف المصدر والفترة وطريقة جمع النصوص أو اختيار العينة]. `), tx(`حُلّل منها ${counted} من النصوص ذات تصنيف مشاعر مقروء`), tx(left ? `، واستُبعد ${left} منها لأنها بلا تصنيف أو بتصنيف تعذّرت قراءته.` : ".")],
     coding: "ترميز المشاعر",
-    claude: (model: string, labelled: number) => [tx(`صُنّف كل نص إلى إيجابي أو محايد أو سلبي باستخدام نموذج لغوي كبير (Claude من Anthropic؛ النموذج ${model})، وُجّه إلى الحكم على المشاعر التي يعبّر عنها الكاتب، وقراءة اللهجات العربية والسخرية كما يقرؤها متحدث أصلي. وبلغ عدد النصوص المصنّفة بهذه الطريقة ${labelled}.`)],
-    claudeCheck: (k: number, ag: Agreement) => [tx(`وللتحقق من هذه التصنيفات، صنّف الباحث بشكل مستقل عينة عشوائية حجمها ${k} دون الاطلاع على تصنيفات النموذج. وبلغ الاتفاق بين النموذج والباحث `), it("κ"), tx(` = ${ag.kappa === null ? "غير متاح" : bounded(ag.kappa)} (كابا كوهين؛ ألفا كريبندورف `), it("α"), tx(` = ${ag.alpha === null ? "غير متاح" : bounded(ag.alpha)}؛ واتفاق بسيط ${pct(ag.percent)}).`)],
+    claude: (c: ClaudeUse) => [
+      tx(`صُنّفت النصوص إلى إيجابي أو محايد أو سلبي باستخدام نموذج لغوي كبير (Claude من Anthropic؛ ${c.models.length > 1 ? "إصدارات النموذج:" : "النموذج"} ${c.models.join("، ")})، وُجّه إلى الحكم على المشاعر التي يعبّر عنها الكاتب، وقراءة اللهجات العربية والسخرية كما يقرؤها متحدث أصلي. وبلغ عدد النصوص المصنّفة بهذه الطريقة ${c.labelled}`),
+      tx(`${c.skipped ? `، وعدد النصوص التي لم تُصنَّف لأنها تجاوزت حد الأداة ${c.skipped}` : ""}${c.unlabelled ? `، وعدد النصوص التي لم يعطِ النموذج لها تصنيفًا صالحًا ${c.unlabelled}` : ""}.`),
+    ],
+    claudeCheck: (k: number, size: number, ag: Agreement) => [tx(`وللتحقق من هذه التصنيفات، صنّف الباحث بشكل مستقل ${k < size ? `جزءًا من عينة عشوائية (${k} من أصل ${size})` : `عينة عشوائية حجمها ${k}`} دون الاطلاع على تصنيفات النموذج${k < size ? " [أكمل التحقق، أو اشرح سبب عدم إكماله]" : ""}. وبلغ الاتفاق بين النموذج والباحث `), it("κ"), tx(` = ${ag.kappa === null ? "غير متاح" : bounded(ag.kappa)} (كابا كوهين؛ ألفا كريبندورف `), it("α"), tx(` = ${ag.alpha === null ? "غير متاح" : bounded(ag.alpha)}؛ واتفاق بسيط ${pct(ag.percent)}).`)],
+    claudeHuman: (ag: Agreement) => [tx(`وصنّف مرمّز بشري نصوصًا أيضًا [صف المرمّز وتدريبه، وهل اطّلع على تصنيفات النموذج]. ومن بين النصوص التي لها التصنيفان كلاهما (العدد = ${ag.pairs})، اتفق النموذج والمرمّز في ${pct(ag.percent)} منها (ألفا كريبندورف `), it("α"), tx(` = ${ag.alpha === null ? "غير متاح" : bounded(ag.alpha)}؛ كابا كوهين `), it("κ"), tx(` = ${ag.kappa === null ? "غير متاح" : bounded(ag.kappa)}).`)],
     claudeNoCheck: [tx("[لم تُقارن تصنيفات النموذج بمرمّز بشري. صنّف عينة عشوائية في خطوة الرفع وأورد نسبة الاتفاق قبل استخدام هذه النتائج.]")],
     twoCoders: (ag: Agreement) => [tx(`صنّف مرمّزان النصوص بشكل مستقل [صف المرمّزين وتدريبهما]. ومن بين النصوص التي صنّفها المرمّزان كلاهما (العدد = ${ag.pairs})، اتفقا في ${pct(ag.percent)} منها (ألفا كريبندورف `), it("α"), tx(` = ${ag.alpha === null ? "غير متاح" : bounded(ag.alpha)}؛ كابا كوهين `), it("κ"), tx(` = ${ag.kappa === null ? "غير متاح" : bounded(ag.kappa)}).`)],
     oneCoder: [tx("صنّف النصوصَ [الباحث / مرمّز مدرَّب]. لم يُستعن بمرمّز ثانٍ، فلم يُقَس الاتفاق بين المرمّزين.")],
@@ -139,8 +150,8 @@ export function sentimentWriteup(x: SentimentWriteupInput, lang: L): Block[] {
   ];
   const coding: Run[] = [];
   if (x.auto) {
-    coding.push(...w.claude(x.auto.model, x.auto.labelled), tx(" "));
-    if (x.ag && x.ag.pairs > 0) coding.push(...w.claudeCheck(x.ag.pairs, x.ag));
+    coding.push(...w.claude(x.auto), tx(" "));
+    if (x.ag && x.ag.pairs > 0) coding.push(...(x.secondCoder ? w.claudeHuman(x.ag) : w.claudeCheck(x.ag.pairs, x.auto.sample, x.ag)));
     else coding.push(...w.claudeNoCheck);
   } else if (x.ag && x.secondCoder) coding.push(...w.twoCoders(x.ag));
   else coding.push(...w.oneCoder);

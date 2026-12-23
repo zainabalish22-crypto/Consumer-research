@@ -1,7 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { newBlock, newQuestion, starterVillage } from "@/lib/study/defaults";
-import type { Block, BlockType, Design, Factor, L10n, Option, Product, ProductVariant, Question, QuestionType, Shop, Study, StudySettings, Village, VillageStore } from "@/lib/study/types";
+import type { Block, BlockType, Design, Factor, L10n, Lang, Option, Product, ProductVariant, Question, QuestionType, Shop, Study, StudySettings, Village, VillageStore } from "@/lib/study/types";
 import { DEFAULT_SETTINGS } from "@/lib/study/types";
+import { seenBySomeone } from "@/lib/study/engine";
 import { uid, variableName } from "@/lib/study/util";
 
 /**
@@ -197,13 +198,27 @@ const bad = (m: string): never => {
 };
 
 const str = (v: unknown, max = 5000) => (typeof v === "string" ? v.slice(0, max) : undefined);
+const json = (v: unknown) => JSON.stringify(v) ?? "";
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
-function l10n(v: unknown, langs: string[]): L10n | undefined {
+/**
+ * Text per language, for every language of the study: a participant would otherwise meet a page
+ * in the wrong language. On an edit, a language not given keeps its text (before).
+ */
+function l10n(v: unknown, langs: string[], before?: L10n): L10n | undefined {
   if (!isObj(v)) return undefined;
-  const out: L10n = {};
-  for (const k of langs) if (typeof v[k] === "string") out[k as "en" | "ar"] = (v[k] as string).slice(0, 8000);
+  const out: L10n = { ...before };
+  for (const k of langs) if (typeof v[k] === "string") out[k as Lang] = (v[k] as string).slice(0, 8000);
+  const missing = langs.filter((k) => !out[k as Lang]?.trim());
+  if (missing.length && missing.length < langs.length) bad(`Give this text in every study language (${langs.join(", ")}); ${missing.join(", ")} is missing in ${json(v).slice(0, 200)}.`);
   return Object.keys(out).length ? out : undefined;
 }
+/** Names the languages an edit left as they were, so the agent can check they still fit. */
+const keptNote = (what: string, v: unknown, langs: string[]) => {
+  const kept = isObj(v) ? langs.filter((k) => typeof v[k] !== "string") : [];
+  return kept.length ? ` The ${kept.join(", ")} ${what} was kept as it is.` : "";
+};
+/** The same words in every study language, for defaults the tools fill in. */
+const inAll = (langs: string[], text: (lang: string) => string): L10n => Object.fromEntries(langs.map((k) => [k, text(k)]));
 const arr = (v: unknown, max = 60): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const both = (x?: L10n) => [x?.en && `EN: ${x.en}`, x?.ar && `AR: ${x.ar}`].filter(Boolean).join(" | ");
@@ -240,8 +255,8 @@ function options(v: unknown, langs: string[]): Option[] | undefined {
 /** Applies the question fields in the input to q (only those given). */
 function applyQuestion(s: Study, q: Question, i: Json) {
   const langs = s.languages;
-  if (i.text !== undefined) q.text = l10n(i.text, langs) ?? bad("text must be given per language, e.g. {\"en\": \"...\"}.");
-  if (i.help !== undefined) q.help = l10n(i.help, langs);
+  if (i.text !== undefined) q.text = l10n(i.text, langs, q.text) ?? bad("text must be given per language, e.g. {\"en\": \"...\"}.");
+  if (i.help !== undefined) q.help = l10n(i.help, langs, q.help);
   if (typeof i.required === "boolean") q.required = i.required;
   if (i.options !== undefined) q.options = options(i.options, langs);
   if (i.rows !== undefined) q.rows = options(i.rows, langs);
@@ -327,8 +342,11 @@ export function agentOutline(s: Study): string {
 
 /* ------------------------------------------------------------------ run */
 
-/** Runs one tool on a copy of the study. Errors come back as an error result for the agent to fix. */
-export function runTool(study: Study, name: string, input: unknown): ToolOutcome {
+/**
+ * Runs one tool on a copy of the study. Errors come back as an error result for the agent to
+ * fix. "published": the study is live, so its run settings are the researcher's alone.
+ */
+export function runTool(study: Study, name: string, input: unknown, published = false): ToolOutcome {
   const s: Study = structuredClone(study);
   const i: Json = isObj(input) ? input : {};
   const langs = s.languages;
@@ -369,10 +387,12 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
 
       case "update_block": {
         const b = findBlock(s, i.block_id) as Block & Json;
+        let kept = "";
         for (const k of ["title", "body", "description", "agree", "decline", "duration"] as const) {
           if (i[k] === undefined) continue;
           if (!(k in b) && !(k === "description" && b.type === "questions") && !(k === "duration" && b.type === "welcome")) bad(`A ${b.type} step has no ${k}.`);
-          (b as Json)[k] = l10n(i[k], langs) ?? {};
+          (b as Json)[k] = l10n(i[k], langs, b[k] as L10n | undefined) ?? bad(`${k} must be given per language, e.g. {"${langs[0]}": "..."}. To empty it, give "" in every study language.`);
+          kept += keptNote(k, i[k], langs);
         }
         if (typeof i.code === "string" && b.type === "end") (b as Json).code = i.code.slice(0, 60);
         if (b.type === "questions") {
@@ -387,7 +407,7 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
           }
         }
         if (num(i.position) !== undefined) s.blocks = move(s.blocks, b, num(i.position)!);
-        return { study: s, result: `Updated step ${b.id}.` };
+        return { study: s, result: `Updated step ${b.id}.${kept}` };
       }
 
       case "remove_block": {
@@ -430,7 +450,7 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
           q.variable = v;
         }
         applyQuestion(s, q, { ...i, variable: undefined });
-        return { study: s, result: `Updated question ${q.variable}.` };
+        return { study: s, result: `Updated question ${q.variable}.${keptNote("text", i.text, langs)}${keptNote("help", i.help, langs)}` };
       }
 
       case "remove_question": {
@@ -450,7 +470,7 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
           const levels = arr(F.levels, 12).map((l, n) => {
             if (!isObj(l) || !str(l.value)) bad(`Level ${n + 1} of ${String(F.name)} needs a value.`);
             const value = variableName(String((l as Json).value)) || `l${n + 1}`;
-            return { id: kept?.levels.find((x) => x.value === value)?.id ?? uid("l"), value, label: l10n((l as Json).label, langs) ?? { [langs[0]]: value } };
+            return { id: kept?.levels.find((x) => x.value === value)?.id ?? uid("l"), value, label: l10n((l as Json).label, langs) ?? inAll(langs, () => value) };
           });
           if (levels.length < 2) bad(`${String(F.name)} needs at least two levels.`);
           return { id: kept?.id ?? uid("f"), name: String(F.name).slice(0, 60), kind: F.kind === "within" ? "within" : "between", levels } as Factor;
@@ -465,7 +485,8 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
           return { id: uid("qt"), variable: question.variable, value: String(Q.value), target };
         });
         s.design = factors.length || quotas.length ? ({ factors, quotas } satisfies Design) : undefined;
-        // Conditions that point at removed factors or levels are dropped.
+        // Conditions on a removed factor are dropped. A step limited to levels that are gone stays
+        // hidden, so it can't reach the wrong group, until the agent sets it again or removes it.
         const ok = (c: { factor: string; level: string }) => factors.some((f) => f.id === c.factor && f.levels.some((l) => l.id === c.level));
         for (const b of s.blocks) {
           if (b.showFor) b.showFor = b.showFor.filter((c) => factors.some((f) => f.id === c.factor)).map((c) => ({ ...c, levels: c.levels.filter((l) => ok({ factor: c.factor, level: l })) }));
@@ -474,8 +495,9 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
             for (const q of b.questions) if (q.variants) q.variants = q.variants.filter((v) => ok(v.when));
           }
         }
+        const lost = s.blocks.filter((b) => !seenBySomeone(b, s.design)).map((b) => b.id);
         const n = factors.filter((f) => f.kind === "between").reduce((a, f) => a * f.levels.length, 1);
-        return { study: s, result: `Design set: ${factors.map((f) => `${f.name} (${f.kind}: ${f.levels.map((l) => l.value).join("/")})`).join("; ") || "no factors"}; ${n} between-subjects condition(s); ${quotas.length} quota(s).` };
+        return { study: s, result: `Design set: ${factors.map((f) => `${f.name} (${f.kind}: ${f.levels.map((l) => l.value).join("/")})`).join("; ") || "no factors"}; ${n} between-subjects condition(s); ${quotas.length} quota(s).${lost.length ? ` Now shown to nobody: ${lost.join(", ")}. Set their conditions again with set_step_conditions, or remove them.` : ""}` };
       }
 
       case "set_question_variant": {
@@ -488,20 +510,23 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
 
       case "set_step_conditions": {
         const b = findBlock(s, i.block_id);
+        if (b.type === "end" && arr(i.conditions).length) bad("The end step is for everyone; it can't have conditions.");
         const conds = arr(i.conditions, 6).map((c) => {
           if (!isObj(c)) bad("Each condition needs factor and levels.");
           const f = findFactor(s, (c as Json).factor);
           if (f.kind !== "between") bad("Steps can be limited by between-subjects factors only.");
           const levels = arr((c as Json).levels, 12).map((l) => f.levels.find((x) => x.value === l || x.id === l)?.id ?? bad(`${f.name} has no level "${String(l)}".`));
+          if (!levels.length) bad(`List the ${f.name} levels that see this step, or leave the factor out to show it to all of them.`);
           return { factor: f.id, levels };
         });
         b.showFor = conds.length ? conds : undefined;
+        if (!seenBySomeone(b, s.design)) bad("No participant is in all of these groups at once, so nobody would see this step. Give each factor once, with every level that sees it.");
         return { study: s, result: conds.length ? `Step ${b.id} shown only for the given levels.` : `Step ${b.id} shown to everyone.` };
       }
 
       case "set_shop": {
         const cats = arr(i.categories, 12).map((c) => ({ id: uid("c"), name: l10n(c, langs) ?? {} }));
-        if (!cats.length) cats.push({ id: uid("c"), name: { [langs[0]]: langs[0] === "ar" ? "المنتجات" : "Products" } });
+        if (!cats.length) cats.push({ id: uid("c"), name: inAll(langs, (k) => (k === "ar" ? "المنتجات" : "Products")) });
         const photos = ["/samples/iced-latte.jpg", "/samples/cold-brew-milk.jpg"];
         const products: Product[] = arr(i.products, 40).map((p, n) => {
           if (!isObj(p)) bad("Each product needs a name and price.");
@@ -560,6 +585,8 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
       }
 
       case "set_settings": {
+        // Run settings reach participants at once, so on a running study only the researcher changes them.
+        if (published) bad("This study is published, and its run settings apply to participants at once, so only the researcher changes them (Settings, in the studio). Leave them as they are and put the change on the to_do list of finish_build.");
         const repeat = (["allow", "device", "panel", "both"] as const).find((r) => r === i.repeat) ?? bad("repeat must be allow, device, panel or both.");
         const settings: StudySettings = { ...DEFAULT_SETTINGS, ...s.settings, repeat: repeat! };
         const p = str(i.panel_param, 40)?.replace(/[^A-Za-z0-9_]/g, "");
@@ -571,7 +598,7 @@ export function runTool(study: Study, name: string, input: unknown): ToolOutcome
       case "finish_build": {
         const problems = checkStudy(s);
         if (problems.length) bad(`Not finished yet: ${problems.join(" ")}`);
-        return { study: s, result: "Build finished.", done: { summary: str(i.summary, 3000) ?? "", toDo: arr(i.to_do, 20).map((x) => String(x).slice(0, 500)) } };
+        return { study, result: "Build finished.", done: { summary: str(i.summary, 3000) ?? "", toDo: arr(i.to_do, 20).map((x) => String(x).slice(0, 500)) } };
       }
 
       default:
@@ -597,6 +624,7 @@ export function checkStudy(s: Study): string[] {
     if (q.showIf && !vars.includes(q.showIf.variable)) out.push(`${q.variable} depends on a missing question.`);
   }
   for (const b of s.blocks) if (b.type === "questions" && !b.questions.length) out.push(`Step ${b.id} has no questions.`);
+  for (const b of s.blocks) if (!seenBySomeone(b, s.design)) out.push(`Step ${b.id} is shown to nobody: set its conditions with set_step_conditions, or remove it.`);
   return out;
 }
 

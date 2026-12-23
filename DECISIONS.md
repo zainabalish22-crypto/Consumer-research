@@ -2,6 +2,20 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-23 · Fixes before the agent and the analysis tools go live
+
+Husain's choice: fix the ten problems found when reviewing `tools-complete`, in one pull request into it (`intent/2026-12-agent-tools-fixes/`). Still open, for Husain and Zainab: whether the agent and Claude labels need a confirmed email, a daily budget for the whole site, and whether the agent may translate text a researcher wrote in one language.
+
+- **A save never overwrites someone else's.** Every save and publish from the studio says which state of the study it is based on (`x-study-rev`) and which open page it comes from (`x-study-by`, new column `studies.saved_by`). If another researcher, another window or the agent has saved since, nothing is written and the page asks for a reload. This holds for every study, so two people editing a shared study now see this notice where the last save used to win. Pages opened before this is deployed send neither and still overwrite until reloaded.
+- **The agent works on the study as it is after its reply**, not before, and applies its tools again if someone saves meanwhile (3 tries).
+- **Run settings of a published study are the researcher's alone**, because they reach participants at once; the agent puts the change on the to-do list instead.
+- **`finish_build` also refuses a step shown to nobody.** A step limited to a removed level stays hidden rather than being shown to everyone. Text the agent writes is refused unless it is in every study language; before, only question texts were checked at the end.
+- **Labelling cap (changes the entry of 2026-12-22):** on the site's key a batch stays counted once Claude has answered, usable or not; only a failed call is given back. Up to 200 more texts per run cover retries. Texts without a usable label stay unlabelled and are counted on the page and in the draft.
+- **Permission to send texts to Claude** is for one text column of one sheet, and is asked for again when either changes.
+- **Blind check:** Claude's column is hidden in the preview until the check is complete.
+- **Community names** are cleared whenever the network is rebuilt, because community numbers then belong to other groups.
+- **Word drafts** name the models that answered, say what the weight of a tie is for each kind of network, name the hashtags left out for being too common, count only posts that really gave a tie, and describe Claude's labels next to a human coder's without calling it a blind check. Right-to-left paragraphs carry no alignment: Word reads `right` there as the left side.
+
 ## 2026-12-23 · AI-native development setup
 
 Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.
