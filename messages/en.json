@@ -400,7 +400,10 @@
       "deleteAll": "Delete all responses",
       "confirmDeleteAll": "Permanently delete {n, plural, one {# response} other {# responses}}? This cannot be undone.",
       "confirmDeleteOne": "Permanently delete this response? This cannot be undone.",
-      "analyseSentiment": "Analyse sentiment"
+      "analyseSentiment": "Analyse sentiment",
+      "simulated": "Simulated",
+      "deleteSimulated": "Delete simulated responses",
+      "confirmDeleteSimulated": "Permanently delete the simulated responses? Number to delete: {n}. Real responses and previews stay. This cannot be undone."
     },
     "form": {
       "formTitle": "Form title",
@@ -1726,8 +1729,9 @@
       "why": "Why:",
       "errorText": {
         "declined": "The request was declined by a safety check. Try rewording it.",
-        "studyGone": "The study was deleted, so the build stopped.",
-        "stopped": "The agent stopped without finishing."
+        "studyGone": "The study was deleted, so the agent stopped.",
+        "stopped": "The agent stopped without finishing.",
+        "pilotStopped": "The pilot was stopped. Nothing from it was saved."
       },
       "tool": {
         "view_study": "Checked the study",
@@ -1745,7 +1749,10 @@
         "set_village": "Set up the village",
         "set_settings": "Set the run settings",
         "finish_build": "Checked the study and finished"
-      }
+      },
+      "pilot": "Started a pilot",
+      "pilotGroup": "Simulated participants answered",
+      "pilotDone": "Wrote the pilot report"
     },
     "tell": {
       "label": "Tell the agent",
@@ -1766,17 +1773,20 @@
       "rateLimited": "The agent is busy right now. Trying again…",
       "state": "That can't be done at this stage.",
       "bad": "That request wasn't understood.",
-      "limit": "You have started {n} agent projects today, the daily limit. Try again tomorrow or add your own key in the research assistant.",
+      "limit": "You have used today's {n} agent projects and pilots, the daily limit. Try again tomorrow or add your own key in the research assistant.",
       "tooShort": "Describe your question in a sentence or two.",
       "signIn": "You have been signed out. Sign in again, then come back to this page: the agent goes on from where it stopped.",
-      "stillBusy": "Claude is still busy, so the agent has stopped for now. Nothing is lost. Try again in a few minutes."
+      "stillBusy": "Claude is still busy, so the agent has stopped for now. Nothing is lost. Try again in a few minutes.",
+      "pilotLimit": "You have used all of today's agent projects and pilots. Try again tomorrow or add your own key in the research assistant.",
+      "conditions": "This study has too many conditions for a pilot. The most is 100."
     },
     "status": {
       "drafting": "Writing the plan",
       "plan": "Plan ready",
       "building": "Building",
       "review": "Built · to review",
-      "approved": "Approved"
+      "approved": "Approved",
+      "piloting": "Pilot running"
     },
     "start": {
       "title": "What do you want to find out?",
@@ -1784,10 +1794,77 @@
       "placeholder": "e.g. Does an 'AI-generated' label on an Instagram ad change what young shoppers in Bahrain buy?",
       "go": "Start with the agent →",
       "starting": "Starting…",
-      "left": "{n} of {total} new projects left today",
+      "left": "{n} of {total} new projects or pilots left today",
       "ownKey": "Using your own key",
       "notReady": "The agent is not switched on yet on this site. You can still build studies yourself below.",
       "projects": "Your agent projects"
+    },
+    "pilot": {
+      "title": "Pilot",
+      "intro": "Simulated participants take your draft before real people do. The pilot finds broken logic, unclear wording and a study that is too long.",
+      "run": "Run a pilot",
+      "again": "Run another pilot",
+      "counts": "Simulated participants: {n}. A pilot on the site's key counts as one of your agent projects for today.",
+      "running": "Taking the study. Finished: {n} of {total}",
+      "reviewing": "The agent is reading the participants' notes and writing the report…",
+      "simulated": "Simulated answers only test the study. They are saved as test sessions and are never results.",
+      "report": "Pilot report",
+      "date": "Run on {date}",
+      "completed": "Completed",
+      "screened": "Screened out",
+      "declined": "Declined consent",
+      "stuck": "Could not go on",
+      "attention": "Failed an attention check",
+      "minutes": "Estimated minutes to complete",
+      "minutesNote": "The time is estimated from reading speed and a few seconds per answer. It was not measured.",
+      "conditions": "Completed, by condition",
+      "checksTitle": "Problems in the study's logic",
+      "checksNone": "The checks found no problems.",
+      "wordingTitle": "Unclear wording",
+      "wordingNone": "The simulated participants noted nothing unclear.",
+      "noReview": "Claude did not review the wording this time, so only the program's checks are shown.",
+      "people": "Noted by {n} of {total}",
+      "must": "Fix first",
+      "should": "Worth changing",
+      "yours": "For you to do",
+      "change": "Proposed change:",
+      "sent": "Sent to the agent",
+      "apply": "Make the ticked changes",
+      "ticked": "Ticked: {n}",
+      "applyHint": "The agent makes only the changes you tick. Then you review the study again.",
+      "filled": "Answers written by the program because Claude gave none that could be used: {n}.",
+      "village": "The 3D village was checked from its settings, not walked.",
+      "checks": {
+        "step_never": "No participant sees this step. Its conditions leave everyone out.",
+        "after_end": "This step comes after the end page, so nobody reaches it.",
+        "skip_never": "This question is never shown. It waits for the answer “{value}” to {source}, which nobody can have given by then.",
+        "skip_always": "This question is always shown. It should be hidden for the answer “{value}” to {source}, which nobody can have given by then.",
+        "skip_order": "This question depends on {source}, but the two sections are shown in a random order, so some participants reach it too early.",
+        "screen_all": "Every answer to this question ends the study, so nobody can continue.",
+        "screen_never": "This question should screen out the answer “{value}”, which is not one of its answers.",
+        "screen_optional": "This screening question is optional. Someone who should be screened out can skip it and continue.",
+        "quota_never": "The quota for the answer “{value}” can never fill, because no participant who continues can give it.",
+        "attention_never": "This attention check expects “{value}”, which is not one of its answers, so everyone fails it.",
+        "attention_careful": "Careful participants failed this attention check too, so its wording may be unclear. Careful participants who failed: {n}.",
+        "consent_missing": "Some or all participants never see a consent step.",
+        "consent_late": "Participants answer questions before they reach the consent step.",
+        "no_options": "This question has no answers to choose from.",
+        "shop_empty": "The shop has no products, so participants cannot check out or continue.",
+        "village_empty": "The village has nothing to buy, so participants cannot finish this step.",
+        "factor_same": "Nothing in the study changes with this factor, so all its conditions are the same.",
+        "media_empty": "This step has no image or video yet. Upload it in the studio.",
+        "text_missing": "Some texts are missing in this language: {lang}. Participants see the other language instead. Missing texts: {n}.",
+        "text_empty": "A question in this step has no text.",
+        "phone_narrow": "Too many choices side by side for a phone. Choices: {n}.",
+        "same_variable": "Two answers are saved under the same name, {value}, so one overwrites the other.",
+        "long": "The study is long, so people may give up before the end. Estimated minutes: {n}.",
+        "level_same": "Two levels of this factor have the same value, so the data can't tell them apart.",
+        "placeholder": "Participants see this as raw text: {value}. It should be replaced with the condition's wording."
+      },
+      "stop": "Stop the pilot",
+      "old": "The study has changed since this pilot, so some of this may no longer apply. Run another pilot to check it again.",
+      "tried": "What was tried",
+      "triedNote": "The program decided who is screened out and who declines, to try every path. These counts show what was tried and say nothing about real participants."
     }
   }
 }

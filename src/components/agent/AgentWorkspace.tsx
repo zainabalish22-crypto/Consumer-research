@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { AgentError, agentApi, working, type AgentStep, type Project } from "@/lib/agent/client";
 import type { Plan } from "@/lib/agent/plan";
 import { Button, inputCls } from "@/components/studio/ui";
+import { PilotPanel } from "./PilotPanel";
 import { PlanView } from "./PlanView";
 
 /**
@@ -54,7 +55,15 @@ function StepItem({ s }: { s: AgentStep }) {
             ) : null}
           </button>
         ) : (
-          <span className="text-[14px] text-photon">{label}</span>
+          <span className="text-[14px] text-photon">
+            {label}
+            {s.kind === "pilotGroup" && (
+              <span className="text-dim">
+                {" · "}
+                <span dir="ltr">{s.detail}</span>
+              </span>
+            )}
+          </span>
         )}
         {s.why && (
           <span className="text-[13px] text-dim">
@@ -63,7 +72,7 @@ function StepItem({ s }: { s: AgentStep }) {
         )}
         {open && (
           <p dir="auto" className="whitespace-pre-wrap rounded-md bg-void px-3 py-2 text-[13px] text-mist">
-            {s.kind === "request" ? s.text : s.kind === "error" ? (s.text === "declined" || s.text === "studyGone" || s.text === "stopped" ? t(`errorText.${s.text}`) : s.text) : [s.detail, s.text].filter(Boolean).join("\n")}
+            {s.kind === "request" ? s.text : s.kind === "error" ? (s.text === "declined" || s.text === "studyGone" || s.text === "stopped" || s.text === "pilotStopped" ? t(`errorText.${s.text}`) : s.text) : [s.detail, s.text].filter(Boolean).join("\n")}
           </p>
         )}
       </div>
@@ -165,9 +174,13 @@ export function AgentWorkspace({ id }: { id: string }) {
     };
   }, [id, run]);
 
+  const lastStep = p?.steps.at(-1)?.kind;
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ block: "nearest" });
-  }, [p?.steps.length]);
+    const list = listEnd.current?.parentElement;
+    // During a pilot the researcher is reading its progress and report, so only the list moves.
+    if (lastStep?.startsWith("pilot")) list?.scrollTo({ top: list.scrollHeight });
+    else listEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [p?.steps.length, lastStep]);
 
   async function act(fn: () => Promise<Project>) {
     setBusy(true);
@@ -256,7 +269,7 @@ export function AgentWorkspace({ id }: { id: string }) {
             </p>
           )}
 
-          {(p.status === "building" || p.status === "review" || p.status === "approved") && (
+          {(p.status === "building" || p.status === "review" || p.status === "approved" || p.status === "piloting") && (
             <div className="flex flex-col gap-4">
               {p.status === "building" ? (
                 <p role="status" className="flex items-center gap-3 text-photon">
@@ -265,7 +278,7 @@ export function AgentWorkspace({ id }: { id: string }) {
                 </p>
               ) : (
                 <>
-                  <h2 className="font-display text-xl">{p.status === "approved" ? t("review.approved") : p.result ? t("review.built") : t("review.stopped")}</h2>
+                  <h2 className="font-display text-xl">{p.status === "approved" || (p.status === "piloting" && p.pilot?.from === "approved") ? t("review.approved") : p.result ? t("review.built") : t("review.stopped")}</h2>
                   {p.result?.summary && <p dir="auto" className="whitespace-pre-wrap text-[15px] leading-relaxed text-mist">{p.result.summary}</p>}
                   {p.result && <ToDo id={p.id} items={p.result.toDo} />}
                 </>
@@ -283,10 +296,12 @@ export function AgentWorkspace({ id }: { id: string }) {
                   )}
                 </div>
               )}
-              {p.status !== "building" && <p className="text-sm text-dim">{t("review.changeHint")}</p>}
+              {canTell && <p className="text-sm text-dim">{t("review.changeHint")}</p>}
               <p className="text-xs text-faint">{t("review.noPublish")}</p>
             </div>
           )}
+
+          {(p.status === "review" || p.status === "approved" || p.status === "piloting") && <PilotPanel p={p} busy={busy} act={act} />}
 
           {p.plan && (
             <details open={p.status === "plan" || p.status === "drafting"} className="group flex flex-col gap-4">

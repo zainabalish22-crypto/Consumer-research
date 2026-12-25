@@ -10,7 +10,7 @@ import { Link } from "@/i18n/navigation";
 import { codebookCsv, download, eventsCsv, participantsCsv, participantsTable, questionsOf } from "@/lib/study/export";
 import { onDataChange, repo } from "@/lib/study/repo";
 import { spssSyntax } from "@/lib/study/spss";
-import type { Answer, L10n, Lang, Question, Session, Study } from "@/lib/study/types";
+import { isSimulated, type Answer, type L10n, type Lang, type Question, type Session, type Study } from "@/lib/study/types";
 import { Button, Icon, IconButton } from "./ui";
 
 type View = "summary" | "individual" | "table";
@@ -35,6 +35,10 @@ export function ResponsesPanel({ study, role = "owner" }: { study: Study; role?:
     const n = all.filter((s) => includeTest || !s.test).length;
     if (!n || !window.confirm(t("confirmDeleteAll", { n }))) return;
     await repo.deleteAllSessions(study.id, includeTest);
+  }
+  const simulated = all.filter(isSimulated).length;
+  async function deleteSimulated() {
+    if (window.confirm(t("confirmDeleteSimulated", { n: simulated }))) await repo.deleteSimulated(study.id);
   }
   const L: Lang = study.languages[0] ?? "en";
   const slug = study.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "study";
@@ -68,6 +72,7 @@ export function ResponsesPanel({ study, role = "owner" }: { study: Study; role?:
           )}
           <Button onClick={() => download(`${slug}-codebook.csv`, codebookCsv(study))}>{t("codebook")}</Button>
           <Button onClick={() => download(`${slug}-labels.sps`, spssSyntax(study, L))}>{t("spss")}</Button>
+          {owner && simulated > 0 && <Button onClick={deleteSimulated}>{t("deleteSimulated")}</Button>}
           {owner && (
             <Button kind="danger" disabled={!all.length} onClick={deleteAll}>
               {t("deleteAll")}
@@ -315,7 +320,7 @@ function Individual({ study, sessions, L, canDelete }: { study: Study; sessions:
         )}
       </div>
       <p className="font-mono text-xs text-faint">
-        <span dir="ltr">{s.id.slice(0, 8)}</span> · {s.test ? t("test") : t("real")} · {t(s.status === "screened" ? "screened" : s.status)} · {format.dateTime(new Date(s.startedAt), { dateStyle: "medium", timeStyle: "short" })}
+        <span dir="ltr">{s.id.slice(0, 8)}</span> · {isSimulated(s) ? t("simulated") : s.test ? t("test") : t("real")} · {t(s.status === "screened" ? "screened" : s.status)} · {format.dateTime(new Date(s.startedAt), { dateStyle: "medium", timeStyle: "short" })}
         {dur !== null && (
           <>
             {" · "}

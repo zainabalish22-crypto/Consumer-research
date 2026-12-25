@@ -113,6 +113,12 @@ export const repo = {
     changed();
   },
 
+  /** Deletes only the simulated participants of the agent's pilots. */
+  deleteSimulated: async (studyId: string) => {
+    await call(`/api/studies/${encodeURIComponent(studyId)}/sessions?simulated=1`, { method: "DELETE" });
+    changed();
+  },
+
   /**
    * Uploads an image or video and returns its address. Throws RepoError("tooLarge" or
    * "badType") before uploading when the file is not accepted.

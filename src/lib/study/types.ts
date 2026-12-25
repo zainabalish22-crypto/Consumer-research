@@ -210,6 +210,13 @@ export type Session = {
   events: StudyEvent[];
 };
 
+/**
+ * The link parameter that marks a simulated participant of the agent's pilot (its value is the
+ * pilot's id). Means something only on a test session; real links can't set it.
+ */
+export const SIMULATED = "simulated";
+export const isSimulated = (s: Session) => s.test && !!s.params[SIMULATED];
+
 /* ------------------------------------------------------------ experimental engine */
 
 /** One level of a factor, e.g. "label" of the factor "disclosure". "value" is what the export shows. */
