@@ -5,7 +5,7 @@
 - New `src/lib/study/answers.ts`: `isEmpty`, `visible`, `shuffledOptions`, `extraValue`, `screensOut`, `failedChecks`, taken out of `components/run/Questions.tsx`, which then uses them. No behaviour change for participants. The page order rules (the end page completes, consent stores its version) stay in `Runner.tsx` and are followed by the pilot.
 
 **2. Pure pilot code (no database, no model)**
-- `src/lib/agent/pilot.ts`: types (`Pilot`, `Persona`, `PilotCheck`, `PilotFinding`), JSON schemas for the two kinds of model call, cleaning of both replies, the numbers of the report.
+- `src/lib/agent/pilot.ts`: types (`Pilot`, `Person`, `Check`, `Wording`), JSON schemas for the two kinds of model call, cleaning of both replies, the numbers of the report.
 - `src/lib/agent/pilotPeople.ts`: `planPeople(study, seed, n)`; `asksOf(person)` (the questions this person must answer, as text and allowed values); `parseAnswer`; `takeStudy(study, person, answers)` → a finished `Session` with events and times.
 - `src/lib/agent/pilotChecks.ts`: `checkLogic(study)` over every condition; `estimate` of reading and answering time.
 
@@ -35,3 +35,13 @@
 
 ## Planner's review (2026-12-25)
 Accepted with changes, all above. Not taken: a check for the village figure's linked question (participants only see the neutral figure), and reusing `checkStudy`, which returns English sentences rather than codes the page can translate.
+
+## Reviewer's findings (2026-12-25)
+Fixed before the pull request:
+- People and languages rotated in step, so some branches were never read. Each person now gets the path read least so far, and the report lists questions nobody read (`unread`).
+- Stopping a second pilot lost the first report: it is kept in `pilot_work.previous` and put back.
+- Stopping while the sessions were being saved left some behind: they are taken back (`dropPilot`, only that pilot's test sessions).
+- Missing translations are for the researcher. No turns left: requests are refused and a build is handed back.
+- Shuffled sections gave a false "never shown". A screened-out answer to a multiple choice is stored as a list.
+
+As built, `asksOf` is `viewOf`, the time estimate is `secondsOn`, and simulated sessions carry no times. The test scripts were run outside the repository; they belong in `intent/2026-12-tests-and-ci`.

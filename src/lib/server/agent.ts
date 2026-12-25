@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { cleanPlan, PLAN_SCHEMA, planText, type Plan } from "@/lib/agent/plan";
 import { cleanPeople, cleanReview, PEOPLE, PEOPLE_SCHEMA, REVIEW_SCHEMA, type Check, type Outcome, type Person, type Pilot, type PilotReport, type PilotWork, type Review } from "@/lib/agent/pilot";
-import { checkLogic, checkRun } from "@/lib/agent/pilotChecks";
+import { checkLogic, checkRun, unread } from "@/lib/agent/pilotChecks";
 import { groupsOf, groupText, planPeople, takeStudy } from "@/lib/agent/pilotPeople";
 import { BUILD_SYSTEM, PEOPLE_SYSTEM, PLAN_SYSTEM, REVIEW_SYSTEM } from "@/lib/agent/prompts";
 import { fakeClient, fakeEnabled } from "@/lib/agent/fake";
@@ -15,7 +15,7 @@ import { betweenFactors, cells } from "@/lib/study/engine";
 import type { Lang, Question, Study } from "@/lib/study/types";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { addSimulated, canEdit, getStudy, saveStudy } from "./studies";
+import { addSimulated, canEdit, dropPilot, getStudy, saveStudy } from "./studies";
 
 /**
  * The Asdaa Research Agent's projects. A project goes: drafting (the agent writes the plan) →
@@ -161,7 +161,8 @@ export async function createProject(userId: string, request: string, ownKey: boo
   return (await getProject(userId, id))!;
 }
 
-async function save(id: string, p: Partial<{ status: ProjectStatus; plan: Plan | null; result: BuildResult | null; pilot: Pilot | null; steps: AgentStep[]; messages: unknown[]; pending: string | null; title: string; studyId: string }>) {
+/** Saves the given fields. With "was", only while the project is still in that state. */
+async function save(id: string, p: Partial<{ status: ProjectStatus; plan: Plan | null; result: BuildResult | null; pilot: Pilot | null; steps: AgentStep[]; messages: unknown[]; pending: string | null; title: string; studyId: string }>, was?: ProjectStatus) {
   const r = (await sql<Row>`select * from agent_projects where id = ${id}`)[0];
   await sql`update agent_projects set
       status = ${p.status ?? r.status},
@@ -174,7 +175,7 @@ async function save(id: string, p: Partial<{ status: ProjectStatus; plan: Plan |
       title = ${p.title ?? r.title},
       study_id = ${p.studyId ?? r.study_id},
       updated_at = now()
-    where id = ${id}`;
+    where id = ${id} and (${was ?? null}::text is null or status = ${was ?? null})`;
 }
 
 /* ------------------------------------------------------------------ researcher actions */
@@ -193,16 +194,17 @@ export async function editPlan(userId: string, id: string, plan: unknown): Promi
 }
 
 /** Asks the agent for a change: to the plan before approval, or to the study after the build. */
-export async function requestChange(userId: string, id: string, text: string): Promise<Project | ActionError> {
+export async function requestChange(userId: string, id: string, text: string): Promise<Project | ActionError | "tooMany"> {
   const r = await row(userId, id);
   if (!r) return "notFound";
   const request = text.trim().slice(0, 4000);
   if (!request) return "bad";
+  if (r.calls >= MAX_CALLS()) return "tooMany";
   const steps = [...r.steps, { at: now(), kind: "request" as const, text: request }];
-  if (r.status === "plan") await save(id, { status: "drafting", pending: request, steps });
+  if (r.status === "plan") await save(id, { status: "drafting", pending: request, steps }, r.status);
   else if (r.status === "review" || r.status === "approved") {
     const messages = [...r.messages, { role: "user", content: `The researcher asks for these changes to the study:\n${request}\n\nMake them with the tools, then call finish_build again.` }];
-    await save(id, { status: "building", pending: null, messages, steps, result: null });
+    await save(id, { status: "building", pending: null, messages, steps, result: null }, r.status);
   } else return "state";
   return (await getProject(userId, id))!;
 }
@@ -231,7 +233,7 @@ export async function acceptBuild(userId: string, id: string): Promise<Project |
   const r = await row(userId, id);
   if (!r) return "notFound";
   if (r.status !== "review") return "state";
-  await save(id, { status: "approved", steps: [...r.steps, { at: now(), kind: "accepted" }] });
+  await save(id, { status: "approved", steps: [...r.steps, { at: now(), kind: "accepted" }] }, "review");
   return (await getProject(userId, id))!;
 }
 
@@ -259,7 +261,7 @@ export async function advance(userId: string, id: string, ownKey: string): Promi
   if (!before) return "notFound";
   if (!working(before)) return (await getProject(userId, id))!;
   if ((before.own_key || (before.status === "piloting" && before.pilot?.ownKey)) && !ownKey) return "ownKey";
-  if (before.calls >= MAX_CALLS()) return "tooMany";
+  if (before.calls >= MAX_CALLS() && before.status !== "building") return "tooMany";
   const apiKey = ownKey || process.env.ANTHROPIC_API_KEY || "";
   if (!apiKey && !fakeEnabled()) return "notSetUp";
 
@@ -274,7 +276,12 @@ export async function advance(userId: string, id: string, ownKey: string): Promi
     const r = await row(userId, id);
     if (!r) return "notFound";
     if (!working(r)) return (await getProject(userId, id))!;
-    if (r.calls >= MAX_CALLS()) return "tooMany";
+    if (r.calls >= MAX_CALLS()) {
+      if (r.status !== "building") return "tooMany";
+      // No turns left in the middle of a build: hand it back rather than leave it waiting for ever.
+      await save(id, { status: "review", steps: [...r.steps, { at: now(), kind: "error", text: "tooMany" }] });
+      return (await getProject(userId, id))!;
+    }
     if (r.status === "drafting") return await draftPlan(client, userId, r);
     if (r.status === "piloting") return await pilotTurn(client, userId, r);
     return await buildTurn(client, userId, r);
@@ -425,7 +432,7 @@ export async function startPilot(userId: string, id: string, ownKey: boolean): P
     report: null,
     sent: [],
   };
-  const work: PilotWork = { study, people, groups, next: 0, answers: {}, notes: [] };
+  const work: PilotWork = { study, people, groups, next: 0, answers: {}, notes: [], previous: r.pilot };
   // Two clicks at once start one pilot; the other is not counted.
   const started = await sql`update agent_projects set status = 'piloting', pilot = ${json(pilot)}::jsonb, pilot_work = ${json(work)}::jsonb, steps = ${json([...r.steps, { at: now(), kind: "pilot" }])}::jsonb, updated_at = now()
     where id = ${id} and status = ${r.status} returning id`;
@@ -436,13 +443,14 @@ export async function startPilot(userId: string, id: string, ownKey: boolean): P
   return (await getProject(userId, id))!;
 }
 
-/** Saves a pilot's progress, unless it was stopped or another one was started meanwhile. */
+/** Saves a pilot's progress. False when it was stopped or another one was started meanwhile. */
 async function savePilot(id: string, p: { status: ProjectStatus; pilot: Pilot; work: PilotWork | null; steps: AgentStep[] }) {
-  await sql`update agent_projects set status = ${p.status}, pilot = ${json(p.pilot)}::jsonb, pilot_work = ${p.work && json(p.work)}::jsonb, steps = ${json(p.steps)}::jsonb, updated_at = now()
-    where id = ${id} and status = 'piloting' and pilot->>'id' = ${p.pilot.id}`;
+  const saved = await sql`update agent_projects set status = ${p.status}, pilot = ${json(p.pilot)}::jsonb, pilot_work = ${p.work && json(p.work)}::jsonb, steps = ${json(p.steps)}::jsonb, updated_at = now()
+    where id = ${id} and status = 'piloting' and pilot->>'id' = ${p.pilot.id} returning id`;
+  return saved.length > 0;
 }
 
-/** Ends a running pilot without a report. Always possible: it needs no key and no turns. */
+/** Ends a running pilot without a report; the one before it is shown again. Needs no key and no turns. */
 export async function stopPilot(userId: string, id: string): Promise<Project | ActionError> {
   const r = await row(userId, id);
   if (!r) return "notFound";
@@ -451,8 +459,12 @@ export async function stopPilot(userId: string, id: string): Promise<Project | A
   return (await getProject(userId, id))!;
 }
 
-const endPilot = (r: Row, text: string) => sql`update agent_projects set status = ${r.pilot?.from ?? "review"}, pilot = null, pilot_work = null, steps = ${json([...r.steps, { at: now(), kind: "error", text }])}::jsonb, updated_at = now()
-  where id = ${r.id} and status = 'piloting'`;
+async function endPilot(r: Row, text: string) {
+  const ended = await sql`update agent_projects set status = ${r.pilot?.from ?? "review"}, pilot = ${json(r.pilot_work?.previous ?? null)}::jsonb, pilot_work = null, steps = ${json([...r.steps, { at: now(), kind: "error", text }])}::jsonb, updated_at = now()
+    where id = ${r.id} and status = 'piloting' and coalesce(pilot->>'id', '') = ${r.pilot?.id ?? ""} returning id`;
+  // Only when it was really stopped: one that finished a moment before keeps its sessions.
+  if (ended.length && r.study_id && r.pilot) await dropPilot(r.study_id, r.pilot.id);
+}
 
 /** One piece of the pilot: Claude answers for one group of participants, or, at the end, the report. */
 async function pilotTurn(client: Anthropic, userId: string, r: Row): Promise<Project | AdvanceError> {
@@ -535,6 +547,7 @@ async function finishPilot(client: Anthropic, userId: string, r: Row, pilot: Pil
     hasAttention: study.blocks.some((b) => b.type === "questions" && b.questions.some((q) => q.attention)),
     minutes: minutes === null ? null : Math.max(1, Math.round(minutes)),
     conditions: conditionsOf(study, people.filter((_, i) => outcomes[i].status === "completed")),
+    unread: unread(study, checks, new Set(taken.flatMap((t) => t.read))),
     checks,
     changes: review?.changes ?? {},
     wording: (review?.wording ?? rawNotes(notes)).map((w, i) => ({ id: `w${i + 1}`, where: whereOf(study, w.q), problem: w.problem, change: w.change, people: w.people.length, level: w.important ? "must" : "should" })),
@@ -542,7 +555,9 @@ async function finishPilot(client: Anthropic, userId: string, r: Row, pilot: Pil
     noReview: !review,
     village: study.blocks.some((b) => b.type === "village"),
   };
-  await savePilot(r.id, { status: pilot.from, pilot: { ...pilot, done: pilot.total, finishedAt: now(), report }, work: null, steps: [...r.steps, { at: now(), kind: "pilotDone" }] });
+  const saved = await savePilot(r.id, { status: pilot.from, pilot: { ...pilot, done: pilot.total, finishedAt: now(), report }, work: null, steps: [...r.steps, { at: now(), kind: "pilotDone" }] });
+  // Stopped while the sessions were being saved: take them back.
+  if (!saved) await dropPilot(study.id, pilot.id);
   return (await getProject(userId, r.id))!;
 }
 
@@ -593,12 +608,13 @@ function conditionsOf(study: Study, completed: Person[]): PilotReport["condition
 }
 
 /** Sends the findings the researcher ticked to the agent, which changes the study with its tools. */
-export async function applyFixes(userId: string, id: string, ids: unknown, locale: Lang): Promise<Project | ActionError> {
+export async function applyFixes(userId: string, id: string, ids: unknown, locale: Lang): Promise<Project | ActionError | "tooMany"> {
   const r = await row(userId, id);
   if (!r) return "notFound";
   const pilot = r.pilot;
   if (!pilot?.report || !Array.isArray(ids)) return "bad";
   if (r.status !== "review" && r.status !== "approved") return "state";
+  if (r.calls >= MAX_CALLS()) return "tooMany";
   const { checks, changes, wording } = pilot.report;
   const wanted = (x: { id: string }) => ids.includes(x.id) && !pilot.sent.includes(x.id);
   // Built from the stored report, never from text sent by the page.
@@ -616,7 +632,7 @@ export async function applyFixes(userId: string, id: string, ids: unknown, local
     },
   ];
   const steps: AgentStep[] = [...r.steps, { at: now(), kind: "request", text: items.map((x, i) => `${i + 1}. ${x.shown}`).join("\n").slice(0, 8000) }];
-  await save(id, { status: "building", pending: null, messages, steps, result: null, pilot: { ...pilot, sent: [...pilot.sent, ...items.map((x) => x.id)] } });
+  await save(id, { status: "building", pending: null, messages, steps, result: null, pilot: { ...pilot, sent: [...pilot.sent, ...items.map((x) => x.id)] } }, r.status);
   return (await getProject(userId, id))!;
 }
 

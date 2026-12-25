@@ -119,6 +119,23 @@ export function PilotPanel({ p, busy, act }: { p: Project; busy: boolean; act: (
             </div>
           </div>
 
+          {report.unread.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-photon">{t("unread")}</h3>
+              <ul className="flex flex-col gap-1 text-sm text-mist">
+                {report.unread.slice(0, UNREAD_SHOWN).map((x, i) => (
+                  <li key={i}>
+                    <bdi>{textOf(x.label, locale) || x.variable}</bdi>{" "}
+                    <span className="text-dim">
+                      (<bdi>{x.langs.map((l) => lang(l)).join(locale === "ar" ? "، " : ", ")}</bdi>)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {report.unread.length > UNREAD_SHOWN && <p className="text-xs text-faint">{t("unreadMore", { n: report.unread.length - UNREAD_SHOWN })}</p>}
+            </div>
+          )}
+
           <Findings title={t("checksTitle")} none={t("checksNone")}>
             {report.checks.filter((c) => c.kind !== "attention_careful").map((c) => item(c, checkText(c), report.changes[c.id] ?? ""))}
           </Findings>
@@ -146,6 +163,7 @@ export function PilotPanel({ p, busy, act }: { p: Project; busy: boolean; act: (
   );
 }
 
+const UNREAD_SHOWN = 12;
 const textOf = (v: L10n, locale: Lang) => v[locale] || v.en || v.ar || "";
 
 function Counts({ items }: { items: [string, number][] }) {

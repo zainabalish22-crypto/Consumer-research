@@ -87,12 +87,14 @@ export type PilotReport = {
   /** Estimated minutes to complete (the middle of those who did). */
   minutes: number | null;
   conditions: { label: L10n; completed: number }[];
+  /** Questions nobody read, by language, so their wording was not tried. */
+  unread: { variable: string; label: L10n; langs: Lang[] }[];
   checks: Check[];
   /** Claude's proposed change for a check, by its id. */
   changes: Record<string, string>;
   wording: Wording[];
   filled: number;
-  /** Claude declined to review the notes, so only the program's checks are shown. */
+  /** Claude gave no usable review, so the participants' notes are shown as written. */
   noReview: boolean;
   village: boolean;
 };
@@ -116,8 +118,8 @@ export type Pilot = {
   sent: string[];
 };
 
-/** Kept only while the pilot runs, and never sent to the page: a copy of the draft, who takes part, and Claude's answers. */
-export type PilotWork = { study: Study; people: Person[]; groups: number[][]; next: number; answers: Record<number, [string, string][]>; notes: Note[] };
+/** Kept only while the pilot runs, and never sent to the page: a copy of the draft, who takes part, Claude's answers, and the pilot before this one (put back when this one is stopped). */
+export type PilotWork = { study: Study; people: Person[]; groups: number[][]; next: number; answers: Record<number, [string, string][]>; notes: Note[]; previous: Pilot | null };
 
 /* ------------------------------------------------------------------ Claude's replies */
 

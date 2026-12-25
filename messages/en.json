@@ -1731,7 +1731,8 @@
         "declined": "The request was declined by a safety check. Try rewording it.",
         "studyGone": "The study was deleted, so the agent stopped.",
         "stopped": "The agent stopped without finishing.",
-        "pilotStopped": "The pilot was stopped. Nothing from it was saved."
+        "pilotStopped": "The pilot was stopped. Nothing from it was saved.",
+        "tooMany": "This project has used all its agent turns, so the agent stopped. You can finish the study in the studio."
       },
       "tool": {
         "view_study": "Checked the study",
@@ -1822,7 +1823,7 @@
       "checksNone": "The checks found no problems.",
       "wordingTitle": "Unclear wording",
       "wordingNone": "The simulated participants noted nothing unclear.",
-      "noReview": "Claude did not review the wording this time, so only the program's checks are shown.",
+      "noReview": "Claude gave no usable review this time, so the participants' notes are shown as they were written, without proposed changes.",
       "people": "Noted by {n} of {total}",
       "must": "Fix first",
       "should": "Worth changing",
@@ -1862,9 +1863,11 @@
         "placeholder": "Participants see this as raw text: {value}. It should be replaced with the condition's wording."
       },
       "stop": "Stop the pilot",
-      "old": "The study has changed since this pilot, so some of this may no longer apply. Run another pilot to check it again.",
+      "old": "The study has been changed or published since this pilot, so some of this may no longer apply. Run another pilot to check it again.",
       "tried": "What was tried",
-      "triedNote": "The program decided who is screened out and who declines, to try every path. These counts show what was tried and say nothing about real participants."
+      "triedNote": "The program decided who is screened out, who declines and which path each person takes, to try as many paths as possible. These counts show what was tried and say nothing about real participants.",
+      "unread": "Questions no simulated participant read, so their wording was not tried",
+      "unreadMore": "More not shown here: {n}"
     }
   }
 }

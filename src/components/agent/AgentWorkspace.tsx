@@ -72,7 +72,7 @@ function StepItem({ s }: { s: AgentStep }) {
         )}
         {open && (
           <p dir="auto" className="whitespace-pre-wrap rounded-md bg-void px-3 py-2 text-[13px] text-mist">
-            {s.kind === "request" ? s.text : s.kind === "error" ? (s.text === "declined" || s.text === "studyGone" || s.text === "stopped" || s.text === "pilotStopped" ? t(`errorText.${s.text}`) : s.text) : [s.detail, s.text].filter(Boolean).join("\n")}
+            {s.kind === "request" ? s.text : s.kind === "error" ? (s.text === "declined" || s.text === "studyGone" || s.text === "stopped" || s.text === "pilotStopped" || s.text === "tooMany" ? t(`errorText.${s.text}`) : s.text) : [s.detail, s.text].filter(Boolean).join("\n")}
           </p>
         )}
       </div>

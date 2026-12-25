@@ -141,6 +141,11 @@ export async function deleteSessions(ownerId: string, studyId: string, includeTe
   await sql`delete from sessions_run r using studies s where r.study_id = ${studyId} and s.id = r.study_id and s.owner_id = ${ownerId} and (${includeTest} or not r.test)`;
 }
 
+/** Takes back the test sessions of one pilot that was stopped while they were being saved. */
+export async function dropPilot(studyId: string, pilotId: string) {
+  await sql`delete from sessions_run where study_id = ${studyId} and test and data->'params'->>${SIMULATED}::text = ${pilotId}`;
+}
+
 /** Deletes only the simulated participants' test responses; real ones and previews stay. */
 export async function deleteSimulated(ownerId: string, studyId: string) {
   await sql`delete from sessions_run r using studies s where r.study_id = ${studyId} and s.id = r.study_id and s.owner_id = ${ownerId} and r.test and r.data->'params'->>${SIMULATED}::text is not null`;

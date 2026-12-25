@@ -1,6 +1,6 @@
 import { cells, exportQuestions, planSteps } from "@/lib/study/engine";
 import { columnsOf } from "@/lib/study/export";
-import type { Assignment, Block, Factor, L10n, Question, Study } from "@/lib/study/types";
+import type { Assignment, Block, Factor, L10n, Lang, Question, Study } from "@/lib/study/types";
 import { canAnswer, valuesOf } from "./pilotPeople";
 import type { Check, CheckKind, Outcome, Person } from "./pilot";
 
@@ -38,7 +38,10 @@ export function checkLogic(study: Study): Found[] {
     const before = new Map<string, Question>();
     let consent = false;
     let ended = false;
-    for (const { block: b } of planSteps(study, a, "check")) {
+    const steps = planSteps(study, a, "check");
+    // Sections in random order: for some participants, each of them comes before the others.
+    const mixed = steps.flatMap(({ block: b }) => (b.type === "questions" && b.shuffleWith ? b.questions : []));
+    for (const { block: b } of steps) {
       listed.add(b.id);
       if (ended) continue;
       reached.add(b.id);
@@ -56,7 +59,7 @@ export function checkLogic(study: Study): Found[] {
       const matches = (q: Question) => {
         const s = q.showIf!;
         const same = here.get(s.variable);
-        const earlier = before.get(s.variable);
+        const earlier = before.get(s.variable) ?? (b.shuffleWith ? mixed.find((x) => x.variable === s.variable) : undefined);
         // Whoever gave a screening answer on an earlier page has already left.
         return (!!same && canAnswer(same, s.value)) || (!!earlier && canAnswer(earlier, s.value) && !earlier.endIf?.includes(s.value));
       };
@@ -137,8 +140,9 @@ export function checkLogic(study: Study): Found[] {
 
   if (study.languages.length)
     for (const lang of study.languages) {
+      // For the researcher: whether the agent may translate their words is not decided yet.
       const missing = textsOf(study, study.blocks).filter(({ text }) => !blank(text) && !text[lang]?.trim());
-      if (missing.length) add("text_missing", "should", missing[0].where, { lang, n: missing.length });
+      if (missing.length) add("text_missing", "should", missing[0].where, { lang, n: missing.length }, true);
     }
   return out;
 }
@@ -157,6 +161,17 @@ export function checkRun(study: Study, people: Person[], outcomes: Outcome[], mi
   }
   if (middle !== null && middle > LONG) out.push({ kind: "long", level: "should", values: { n: Math.round(middle) } });
   return out;
+}
+
+/** Questions that can be reached but that nobody read, with the languages they were not read in. */
+export function unread(study: Study, checks: Found[], read: Set<string>): { variable: string; label: L10n; langs: Lang[] }[] {
+  const never = checks.filter((c) => c.kind === "skip_never" || c.kind === "step_never" || c.kind === "after_end");
+  const gone = new Set(never.map((c) => c.where?.variable ?? c.where?.block));
+  return study.blocks
+    .flatMap((b) => (b.type === "questions" && !gone.has(b.id) ? b.questions : []))
+    .filter((q) => !gone.has(q.variable))
+    .map((q) => ({ variable: q.variable, label: q.text, langs: study.languages.filter((l) => !read.has(`${l} ${q.id}`)) }))
+    .filter((x) => x.langs.length);
 }
 
 /** Whether anything in the study depends on this factor. */

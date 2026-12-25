@@ -159,6 +159,7 @@ export function walk(study: Study, p: Person, seed: string, answer: (q: Question
       if (screensOut(page.asked, filled)) return { ...out, status: "screened" };
       out.flags.push(...failedChecks(page.asked, filled));
     }
+    if (block.type === "village" && !study.village) return { ...out, status: "stuck" };
     if (block.type === "shop") {
       if (!study.shop) return { ...out, status: "stuck" };
       const q = shopQuestion(study.shop, p.assignment, seed);
@@ -194,51 +195,83 @@ function turnsOf(q: Question, used: string[]): Answer[] {
   return hits;
 }
 
-/** The participants of a pilot, planned before Claude is asked anything. */
+/** An answer given as text, in the form the participant page stores it. */
+const stored = (q: Question, v: string): Answer => (q.type === "multiple" ? [v] : q.type === "numeric" || q.type === "slider" ? Number(v) : v);
+
+/** Sets of answers tried for each person, to find the one that leads to what nobody has read yet. */
+const TRIES = 30;
+
+/**
+ * The participants of a pilot, planned before Claude is asked anything. Each person gets the
+ * condition, language and path that lead to the questions and answers met least so far, so
+ * every branch is read in every language where 20 people can manage it. What nobody read is
+ * listed in the report.
+ */
 export function planPeople(study: Study, pilotId: string, total: number): Person[] {
   const rand = seeded(pilotId);
+  const any = <T,>(a: T[]) => a[Math.floor(rand() * a.length)];
   const kinds: Attention[] = shuffle(
     Array.from({ length: total }, (_, i) => (i < total * 0.5 ? "careful" : i < total * 0.8 ? "hurried" : "distracted")),
     pilotId,
   );
   const hasConsent = study.blocks.some((b) => b.type === "consent");
+  const written = study.blocks.flatMap((b) => (b.type === "questions" ? b.questions : []));
   // Up to three people give an answer that screens them out, each a different one where possible.
-  const bad = study.blocks
-    .flatMap((b) => (b.type === "questions" ? b.questions : []))
-    .flatMap((q) => (q.endIf ?? []).filter((v) => canAnswer(q, v)).map((v) => ({ id: q.id, v })))
-    .slice(0, 3);
+  const bad = written.flatMap((q) => (q.endIf ?? []).filter((v) => canAnswer(q, v)).map((v) => ({ id: q.id, v }))).slice(0, 3);
   const taken: Assignment[] = [];
-  const turn = new Map<string, number>();
+  const met = new Map<string, number>();
+  const times = (key: string) => met.get(key) ?? 0;
+  const meet = (key: string) => met.set(key, times(key) + 1);
+
   return kinds.map((attention, i) => {
     const n = i + 1;
     const seed = sessionIdOf(pilotId, n);
-    const p: Person = {
-      n,
-      lang: study.languages[i % study.languages.length],
-      attention,
-      assignment: assign(study.design, usageOf(study.design, taken), rand),
-      fixed: {},
-      declines: hasConsent && n === total,
-    };
+    const assignment = assign(study.design, usageOf(study.design, taken), rand);
+    const cell = JSON.stringify(assignment.between);
+    // The language met least in this condition, then overall.
+    const lang = [...study.languages].sort((a, b) => times(`${cell} ${a}`) - times(`${cell} ${b}`) || times(a) - times(b))[0];
+    const base = { n, lang, attention, assignment, declines: hasConsent && n === total };
     const screened = bad[total - 1 - n];
-    const qs = pathQuestions(study, p.assignment, seed);
-    for (const q of qs) {
-      const used = qs.concat(planSteps(study, p.assignment, seed).flatMap((s) => (s.block.type === "questions" ? s.block.questions : []))).filter((x) => x.showIf?.variable === q.variable).map((x) => x.showIf!.value);
-      if (screened && screened.id === q.id) {
-        p.fixed[q.variable] = screened.v;
-        continue;
-      }
-      const all = turnsOf(q, [...new Set(used)]);
-      const stay = all.filter((a) => !q.endIf?.includes(String(a)));
-      const choices = stay.length ? stay : all;
-      if (!choices.length) continue;
-      const k = turn.get(q.variable) ?? 0;
-      turn.set(q.variable, k + 1);
-      p.fixed[q.variable] = choices[k % choices.length];
+
+    const all = planSteps(study, assignment, seed).flatMap((s) => (s.block.type === "questions" ? s.block.questions : []));
+    const paths = pathQuestions(study, assignment, seed).map((q) => {
+      const matter = new Set([...all.filter((x) => x.showIf?.variable === q.variable).map((x) => x.showIf!.value), ...(study.design?.quotas ?? []).filter((x) => x.variable === q.variable).map((x) => x.value)]);
+      const turns = turnsOf(q, [...matter]);
+      const stay = turns.filter((a) => !q.endIf?.includes(String(a)));
+      const choices = stay.length ? stay : turns;
+      return { q, choices, matter: choices.filter((a) => matter.has(String(a))) };
+    });
+    const choose = (): Person["fixed"] =>
+      Object.fromEntries(
+        paths.flatMap(({ q, choices, matter }) => {
+          if (screened?.id === q.id) return [[q.variable, stored(q, screened.v)]];
+          // Half the time an answer that skip logic or a quota waits for, however many answers there are.
+          return choices.length ? [[q.variable, matter.length && rand() < 0.5 ? any(matter) : any(choices)]] : [];
+        }),
+      );
+
+    let best: { score: number; person: Person; trip: Walk; keys: string[] } | undefined;
+    for (let t = 0; t < (paths.some((x) => x.choices.length > 1) && !base.declines ? TRIES : 1); t++) {
+      const person: Person = { ...base, fixed: choose() };
+      const trip = walk(study, person, seed, (q) => person.fixed[q.variable] ?? fallback(q, person, seeded(seed)));
+      const shown = trip.pages.flatMap((x) => x.shown.map((q) => q.variable));
+      const questions = shown.map((v) => `${lang} ${v}`);
+      const answers = shown.filter((v) => person.fixed[v] !== undefined).map((v) => `${lang} ${v}=${person.fixed[v]}`);
+      const fresh = (keys: string[]) => keys.filter((k) => !times(k)).length;
+      const often = answers.reduce((sum, k) => sum + times(k), 0) / (answers.length || 1);
+      const score = (screened && trip.status === "screened" ? 1e6 : 0) + 1000 * fresh(questions) + 100 * fresh(answers) - often;
+      if (!best || score > best.score) best = { score, person, trip, keys: [...questions, ...answers] };
     }
-    // Conditions are balanced by who completes, as in a real study.
-    if (walk(study, p, seed, (q) => p.fixed[q.variable] ?? fallback(q, p, seeded(seed))).status === "completed") taken.push(p.assignment);
-    return p;
+    const { person, trip, keys } = best!;
+    // What people who leave early met is read by nobody when they have nothing to answer.
+    if (trip.status === "completed") {
+      keys.forEach(meet);
+      // Conditions are balanced by who completes, as in a real study.
+      taken.push(assignment);
+      meet(`${cell} ${lang}`);
+      meet(lang);
+    }
+    return person;
   });
 }
 
@@ -356,7 +389,7 @@ function secondsOn({ block, shown }: PageStep, p: Person, study: Study): number 
  * One person takes the study with Claude's answers; the result is a test session. It has no
  * times: none were measured, so none may look measured in an export.
  */
-export function takeStudy(study: Study, pilotId: string, p: Person, given: Map<string, string> | undefined, at: string): { session: Session; outcome: Outcome } {
+export function takeStudy(study: Study, pilotId: string, p: Person, given: Map<string, string> | undefined, at: string): { session: Session; outcome: Outcome; read: string[] } {
   const id = sessionIdOf(pilotId, p.n);
   const rand = seeded(`${id}-answers`);
   let filled = 0;
@@ -389,5 +422,7 @@ export function takeStudy(study: Study, pilotId: string, p: Person, given: Map<s
     events,
   };
   const seconds = w.pages.reduce((n, page) => n + (page.block.type === "end" ? 0 : secondsOn(page, p, study)), 0);
-  return { session, outcome: { n: p.n, status: w.status, minutes: seconds / 60, failed: session.flags, filled } };
+  // Questions Claude read as this person; without a reply nobody did.
+  const read = given ? w.pages.flatMap((page) => page.shown.map((q) => `${p.lang} ${q.id}`)) : [];
+  return { session, read, outcome: { n: p.n, status: w.status, minutes: seconds / 60, failed: session.flags, filled } };
 }
