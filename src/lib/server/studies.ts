@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { assign, betweenFactors, usageOf } from "@/lib/study/engine";
-import { DEFAULT_SETTINGS, type Assignment, type Design, type Session, type Study } from "@/lib/study/types";
+import { DEFAULT_SETTINGS, SIMULATED, type Assignment, type Design, type Session, type Study } from "@/lib/study/types";
 
 /**
  * Studies, published versions and participant sessions, stored in the database. Researcher
@@ -141,6 +141,16 @@ export async function deleteSessions(ownerId: string, studyId: string, includeTe
   await sql`delete from sessions_run r using studies s where r.study_id = ${studyId} and s.id = r.study_id and s.owner_id = ${ownerId} and (${includeTest} or not r.test)`;
 }
 
+/** Takes back the test sessions of one pilot that was stopped while they were being saved. */
+export async function dropPilot(studyId: string, pilotId: string) {
+  await sql`delete from sessions_run where study_id = ${studyId} and test and data->'params'->>${SIMULATED}::text = ${pilotId}`;
+}
+
+/** Deletes only the simulated participants' test responses; real ones and previews stay. */
+export async function deleteSimulated(ownerId: string, studyId: string) {
+  await sql`delete from sessions_run r using studies s where r.study_id = ${studyId} and s.id = r.study_id and s.owner_id = ${ownerId} and r.test and r.data->'params'->>${SIMULATED}::text is not null`;
+}
+
 /* ----------------------------------------------------------------------------- participants */
 
 export type RunState = "open" | "closed" | "notPublished";
@@ -187,6 +197,24 @@ export async function createSession(session: Omit<Session, "id">, deviceKey: str
   await sql`insert into sessions_run (id, study_id, version, test, status, device_key, panel_id, token_hash, data)
     values (${id}, ${session.studyId}, ${session.version}, ${session.test}, ${session.status}, ${deviceKey}, ${panelId}, ${sha(token)}, ${json(full)}::jsonb)`;
   return { session: full, token };
+}
+
+/**
+ * Saves simulated participants' attempts on a draft. They are always test sessions, marked as
+ * simulated, so quotas, balancing, counts and coding leave them out. Saving one again changes
+ * nothing. False when the researcher may not edit the study (or it was deleted).
+ */
+export async function addSimulated(userId: string, studyId: string, sessions: Session[]): Promise<boolean> {
+  if (!canEdit(await roleOf(userId, studyId))) return false;
+  for (const s of sessions) {
+    const data: Session = { ...s, studyId, test: true, params: { [SIMULATED]: "1", ...s.params } };
+    // Nobody holds this token, so the attempt can't be continued from a browser.
+    const token = sha(randomBytes(24).toString("base64url"));
+    await sql`insert into sessions_run (id, study_id, version, test, status, token_hash, data, started_at)
+      select ${s.id}, id, ${s.version}, true, ${s.status}, ${token}, ${json(data)}::jsonb, ${s.startedAt}::timestamptz from studies where id = ${studyId}
+      on conflict (id) do nothing`;
+  }
+  return true;
 }
 
 export async function sessionByToken(id: string, token: string): Promise<Session | null> {

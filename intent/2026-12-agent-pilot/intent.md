@@ -1,5 +1,5 @@
 # Intent: Research Agent pilot with simulated participants
-Author: Husain Alhubaishi. Status: draft.
+Author: Husain Alhubaishi. Status: accepted 2026-12-25.
 
 ## Problem
 After the agent builds a study, broken logic, unclear wording, a study that is too long or a quota that cannot fill only show up once real participants take it. Preview checks one path at a time, by hand.
@@ -17,7 +17,7 @@ Researchers using the Research Agent. `src/lib/agent/tools.ts`, `src/lib/server/
 - A cost cap per pilot, counted with the day's agent projects in `agent_usage`.
 - Report in the study's language.
 
-## Open questions
-- Run as a Claude Managed Agents session, or in the existing one-model-turn-per-request pattern?
-- How many simulated participants by default?
-- Does a pilot count as one of the three daily projects?
+## Answers (Husain, 2026-12-25)
+- Runs in the existing pattern: one model turn per request, driven by the page.
+- 20 simulated participants.
+- A pilot on the site's key counts as one of the researcher's daily agent projects.
