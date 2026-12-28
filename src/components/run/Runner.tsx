@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AvatarChoice } from "@/components/env3d/village";
 import { planSteps, resolveShop, resolveVillage } from "@/lib/study/engine";
-import { attempts, returnUrl, runApi, type RunState } from "@/lib/study/runApi";
+import { attempts, returnUrl, runApi } from "@/lib/study/runApi";
 import type { Answer, Block, Lang, Session, Study, StudyEvent } from "@/lib/study/types";
 import { tx } from "@/lib/study/util";
 import { useMediaUrl } from "@/lib/study/useMedia";
@@ -18,13 +18,16 @@ import { VillageStep } from "./VillageStep";
 export type Log = (type: string, data?: StudyEvent["data"]) => void;
 
 /** Screens shown instead of the study. */
-type Stop = "loading" | "notFound" | "notPublished" | "closed" | "repeat" | "offline" | "signIn" | null;
+type Stop = "loading" | "notFound" | "notPublished" | "closed" | "repeat" | "offline" | "signIn" | "refused" | null;
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * The participant experience, one block at a time, light and calm. The study comes from the
- * server (the newest published version; the owner's draft with ?test=1). Progress is saved as
- * the participant goes, so closing the page and opening the link again in the same browser
- * continues where they stopped. The link's language (/en or /ar) decides the study language.
+ * server (the newest published version; the owner's draft with ?test=1). Every step is stored on
+ * the server before the next one is shown, so closing the page and opening the link again in the
+ * same browser continues where they stopped, and nobody gets a completion code for lost answers.
+ * The link's language (/en or /ar) decides the study language.
  */
 export function Runner({ id }: { id: string }) {
   const t = useTranslations("run");
@@ -33,41 +36,68 @@ export function Runner({ id }: { id: string }) {
   const [stop, setStop] = useState<Stop>("loading");
   const [session, setSession] = useState<Session | null>(null);
   const [step, setStep] = useState(0);
+  /** A step is being stored; its page takes no second press. */
+  const [saving, setSaving] = useState(false);
+  /** It could not be stored yet; the page keeps trying. */
+  const [waiting, setWaiting] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const tokenRef = useRef("");
   const dirty = useRef(false);
   const blockStart = useRef(0);
   const stepRef = useRef(0);
+  /** The step that belongs to the attempt in sessionRef, kept in the browser once that is stored. */
+  const placeRef = useRef(0);
+  /** The attempt has ended on the server (or is gone): nothing more is sent. */
+  const ended = useRef(false);
+  const busy = useRef(false);
+  const live = useRef(true);
+  const line = useRef<Promise<unknown>>(Promise.resolve());
 
   // Read the same way on the server and in the browser, so the first render matches.
   const params = useSearchParams();
   const test = params.get("test") === "1";
 
+  /** Shows how the attempt ended, once the server has it. */
+  const end = useCallback((s: Session) => {
+    ended.current = true;
+    sessionRef.current = s;
+    setSession(s);
+    attempts.clear(s.studyId, s.test);
+  }, []);
+
   // Load the study, then continue a saved attempt or start a new one.
   useEffect(() => {
-    let live = true;
+    let mounted = true;
     (async () => {
       const loaded = await runApi.load(id, test);
-      if (!live) return;
+      if (!mounted) return;
       // A preview shows the owner's draft, so it needs the owner to be signed in.
-      if (!loaded.ok) return setStop(loaded.error === "offline" ? "offline" : loaded.error === "signIn" ? "signIn" : "notFound");
+      if (!loaded.ok) return setStop(loaded.error === "signIn" ? "signIn" : loaded.passing ? "offline" : "notFound");
       const s = loaded.body.study;
       setStudy(s);
       const saved = attempts.read(id, test);
       if (saved) {
         const r = await runApi.resume(saved.sid, saved.token);
-        if (!live) return;
-        if (r.ok && r.body.session.status === "active") {
+        if (!mounted) return;
+        if (r.ok) {
+          const mine: Session = { ...r.body.session, params: { ...saved.params, ...r.body.session.params } };
           tokenRef.current = saved.token;
-          sessionRef.current = r.body.session;
-          setSession(r.body.session);
-          setStep(saved.step);
+          // The version they started with, also when a newer one has been published since.
+          if (r.body.study) setStudy(r.body.study);
+          if (mine.status === "active") {
+            ended.current = false;
+            sessionRef.current = mine;
+            placeRef.current = saved.step;
+            setSession(mine);
+            setStep(saved.step);
+          } else end(mine); // It ended without this browser hearing of it.
           return setStop(null);
         }
+        // Their place is kept unless the server says there is no such attempt.
+        if (r.passing) return setStop("offline");
         attempts.clear(id, test);
       }
-      const state: RunState = loaded.body.state;
-      if (state !== "open") return setStop(state);
+      if (!s || loaded.body.state !== "open") return setStop(loaded.body.state === "closed" ? "closed" : "notPublished");
       const lang: Lang = s.languages.includes(locale) ? locale : s.languages[0];
       const p: Record<string, string> = {};
       params.forEach((v, k) => {
@@ -80,36 +110,99 @@ export function Runner({ id }: { id: string }) {
       }
       delete p.cond;
       const started = await runApi.start(id, lang, p, test, preview);
-      if (!live) return;
+      if (!mounted) return;
       if (!started.ok) {
-        const known: Stop[] = ["repeat", "closed", "notPublished", "offline"];
-        return setStop(known.includes(started.error as Stop) ? (started.error as Stop) : "notFound");
+        const known: Stop[] = ["repeat", "closed", "notPublished", "signIn"];
+        return setStop(known.includes(started.error as Stop) ? (started.error as Stop) : started.passing ? "offline" : "notFound");
       }
-      tokenRef.current = started.body.token;
-      sessionRef.current = started.body.session;
-      attempts.write(id, test, { sid: started.body.session.id, token: started.body.token, step: 0 });
-      setSession(started.body.session);
+      const { session: mine, token } = started.body;
+      tokenRef.current = token;
+      ended.current = false;
+      sessionRef.current = mine;
+      placeRef.current = 0;
+      attempts.write(id, test, { sid: mine.id, token, step: 0, params: mine.params });
+      setSession(mine);
       setStop(null);
     })();
     return () => {
-      live = false;
+      mounted = false;
     };
-  }, [id, test, locale, params]);
+  }, [id, test, locale, params, end]);
 
-  const save = useCallback(async (s: Session, at: number) => {
-    sessionRef.current = s;
-    setSession(s);
-    dirty.current = false;
-    if (s.status === "active") attempts.write(s.studyId, s.test, { sid: s.id, token: tokenRef.current, step: at });
-    else attempts.clear(s.studyId, s.test);
-    const res = await runApi.save(s, tokenRef.current);
-    // The server screened the participant out because their quota group is full.
-    if (res.ok && res.body.quotaFull) {
-      const full: Session = { ...s, status: "screened", flags: [...new Set([...s.flags, "quota_full"])], finishedAt: s.finishedAt ?? new Date().toISOString() };
-      sessionRef.current = full;
-      setSession(full);
-      attempts.clear(s.studyId, s.test);
-    }
+  /**
+   * Sends the attempt as it is now and takes over what the server says. False when it should be
+   * sent again. One at a time, so that an older state never arrives after a newer one.
+   */
+  const send = useCallback(
+    (keepalive = false): Promise<boolean> => {
+      const deliver = async () => {
+        const s = sessionRef.current;
+        const step = placeRef.current;
+        if (!s || ended.current) return true;
+        dirty.current = false;
+        const token = tokenRef.current;
+        const res = await runApi.save(s, token, keepalive);
+        if (res.ok) {
+          // The server screened the participant out because their quota group is full.
+          if (res.body.quotaFull) end({ ...s, status: "screened", flags: [...new Set([...s.flags, "quota_full"])], finishedAt: s.finishedAt ?? new Date().toISOString() });
+          else if (s.status !== "active") end(s);
+          else attempts.write(s.studyId, s.test, { sid: s.id, token, step, params: s.params });
+          return true;
+        }
+        let error = res.error;
+        let passing = res.passing;
+        if (error === "finished") {
+          // It ended before: the reply was lost, or it was finished in another tab.
+          const r = await runApi.resume(s.id, token);
+          if (r.ok) {
+            end({ ...r.body.session, params: { ...s.params, ...r.body.session.params } });
+            return true;
+          }
+          ({ error, passing } = r);
+        }
+        if (passing) {
+          dirty.current = true;
+          return false;
+        }
+        ended.current = true;
+        // Deleted by the researcher, or refused for good; then the last stored place can still be opened again.
+        if (error === "notFound") attempts.clear(s.studyId, s.test);
+        setStop(error === "notFound" ? "notFound" : "refused");
+        return true;
+      };
+      // Whatever goes wrong here, the next save is still sent.
+      const turn = line.current.then(deliver).catch(() => false);
+      line.current = turn;
+      return turn;
+    },
+    [end],
+  );
+
+  /** Stores the attempt, however long that takes, and only then shows the given step. */
+  const save = useCallback(
+    async (s: Session, at: number) => {
+      sessionRef.current = s;
+      placeRef.current = at;
+      const slow = window.setTimeout(() => setWaiting(true), 4000);
+      for (let wait = 1000; live.current && !(await send()); wait = Math.min(wait * 2, 5000)) {
+        setWaiting(true);
+        await pause(wait);
+      }
+      window.clearTimeout(slow);
+      if (!ended.current) {
+        setSession(sessionRef.current);
+        setStep(at);
+      }
+      setWaiting(false);
+    },
+    [send],
+  );
+
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
   }, []);
 
   const log: Log = useCallback(
@@ -126,10 +219,7 @@ export function Runner({ id }: { id: string }) {
   // Save new events every few seconds, and when the page is hidden.
   useEffect(() => {
     const flush = (keepalive = false) => {
-      const s = sessionRef.current;
-      if (!s || !dirty.current || s.status !== "active") return;
-      dirty.current = false;
-      runApi.save(s, tokenRef.current, keepalive);
+      if (dirty.current && !busy.current) send(keepalive);
     };
     const iv = window.setInterval(() => flush(), 8000);
     const onHide = () => {
@@ -140,14 +230,19 @@ export function Runner({ id }: { id: string }) {
       window.clearInterval(iv);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, []);
+  }, [send]);
 
   // This participant's own sequence: their condition, repeated sections and shuffles.
   const steps = useMemo(() => (study && session ? planSteps(study, session.assignment, session.id) : []), [study, session?.id, session?.assignment]); // eslint-disable-line react-hooks/exhaustive-deps
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
-  const block: Block | undefined = steps[step]?.block;
-  stepRef.current = step;
+  // The end page belongs to a stored, completed attempt: not to a kept place that lies past the
+  // last step because a draft has become shorter since. (A study with nothing before its end page
+  // has no answers to store, and shows it.)
+  const endAt = steps.findIndex((x) => x.block.type === "end");
+  const at = session?.status === "completed" ? endAt : Math.max(0, Math.min(step, (endAt < 0 ? steps.length : endAt) - 1));
+  const block: Block | undefined = steps[at]?.block;
+  stepRef.current = at;
 
   // Record entering each block.
   useEffect(() => {
@@ -156,37 +251,44 @@ export function Runner({ id }: { id: string }) {
     log("block_enter", { kind: block.type });
     window.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, session?.id]);
+  }, [at, session?.id]);
 
-  async function next(answers?: Record<string, Answer>, flags: string[] = []) {
-    const s = sessionRef.current;
-    if (!s || !study || !block) return;
+  /** One step at a time: a second press while the first is being stored counts for nothing. */
+  async function once(work: (s: Session) => Promise<void>) {
+    if (busy.current || ended.current || !sessionRef.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await work(sessionRef.current);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  const next = (answers?: Record<string, Answer>, flags: string[] = []) => once(async (s) => {
+    if (!block) return;
     log("block_leave", { kind: block.type, ms: Date.now() - blockStart.current });
     const updated: Session = { ...s, answers: { ...s.answers, ...answers }, flags: [...new Set([...s.flags, ...flags])] };
-    const n = step + 1;
+    const n = at + 1;
     if (steps[n]?.block.type === "end" || n >= steps.length) {
       updated.status = "completed";
       updated.finishedAt = new Date().toISOString();
       updated.events.push({ t: Date.now() - Date.parse(s.startedAt), type: "completed" });
     }
     await save(updated, n);
-    setStep(n);
-  }
+  });
 
   /** An answer marked "end the study" was given: stop politely and record it. */
-  async function screenOut(answers: Record<string, Answer>) {
-    const s = sessionRef.current;
-    if (!s) return;
+  const screenOut = (answers: Record<string, Answer>) => once(async (s) => {
     log("screened_out");
-    await save({ ...s, answers: { ...s.answers, ...answers }, status: "screened", finishedAt: new Date().toISOString() }, step);
-  }
+    await save({ ...s, answers: { ...s.answers, ...answers }, status: "screened", finishedAt: new Date().toISOString() }, at);
+  });
 
-  async function decline() {
-    const s = sessionRef.current;
-    if (!s) return;
+  const decline = () => once(async (s) => {
     log("consent_declined");
-    await save({ ...s, status: "declined", finishedAt: new Date().toISOString() }, step);
-  }
+    await save({ ...s, status: "declined", finishedAt: new Date().toISOString() }, at);
+  });
 
   const accent = study?.accent || "#1F5C4E";
   const panelId = session?.params[study?.settings?.panelParam || "pid"];
@@ -203,6 +305,17 @@ export function Runner({ id }: { id: string }) {
       <Frame accent={accent} test={test}>
         <Card>
           <p className="text-lg">{t(`stop.${stop ?? "notFound"}`)}</p>
+        </Card>
+      </Frame>
+    );
+
+  if (waiting)
+    return (
+      <Frame accent={accent} test={test}>
+        <Card>
+          <p role="alert" className="text-lg">
+            {t("unsaved")}
+          </p>
         </Card>
       </Frame>
     );
@@ -281,14 +394,14 @@ export function Runner({ id }: { id: string }) {
 
   // Steps before the closing message; a single-page form shows no step counter.
   const total = steps.filter((x) => x.block.type !== "end").length;
-  const firstPage = steps.findIndex((x) => x.block.type === "questions") === step;
-  const last = steps[step + 1]?.block.type === "end" || step + 1 >= steps.length;
-  const stepKey = steps[step]?.key ?? block.id;
+  const firstPage = steps.findIndex((x) => x.block.type === "questions") === at;
+  const last = steps[at + 1]?.block.type === "end" || at + 1 >= steps.length;
+  const stepKey = steps[at]?.key ?? block.id;
   return (
-    <Frame accent={accent} test={test}>
+    <Frame accent={accent} test={test} saving={saving}>
       {total > 1 && block.type !== "end" && (
         <p className="mb-3 text-xs text-[#5C6066]" aria-live="polite">
-          {t("progress", { n: step + 1, total })}
+          {t("progress", { n: at + 1, total })}
         </p>
       )}
       {block.type === "questions" ? (
@@ -337,11 +450,12 @@ function TestBar() {
 }
 
 /** The light participant frame; the researcher's accent colour drives buttons and focus. */
-function Frame({ children, accent = "#1F5C4E", test = false }: { children: React.ReactNode; accent?: string; test?: boolean }) {
+function Frame({ children, accent = "#1F5C4E", test = false, saving = false }: { children: React.ReactNode; accent?: string; test?: boolean; saving?: boolean }) {
   return (
     <div style={{ ["--accent" as string]: accent }} className="min-h-dvh bg-[#F7F6F2] text-[#16181B] [&_:focus-visible]:outline-[var(--accent)]" data-light>
       {test && <TestBar />}
-      <main className="mx-auto flex w-full max-w-2xl flex-col px-4 py-6 sm:py-12">{children}</main>
+      {/* On a slow connection the page fades a little until its answers are stored. */}
+      <main aria-busy={saving} className={`mx-auto flex w-full max-w-2xl flex-col px-4 py-6 transition-opacity sm:py-12 ${saving ? "opacity-50 delay-500" : ""}`}>{children}</main>
     </div>
   );
 }
@@ -388,7 +502,7 @@ function BlockView({ block, lang, onNext, onDecline, log, seed }: { block: Block
             <PrimaryButton
               onClick={() => {
                 log("consent_given", { version: block.version });
-                onNext({ consent_version: block.version });
+                onNext({ consent_version: block.version ?? "" });
               }}
             >
               {tx(block.agree, lang)}

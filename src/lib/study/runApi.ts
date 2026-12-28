@@ -9,15 +9,22 @@ import type { Lang, Session, Study } from "./types";
  */
 export type RunState = "open" | "closed" | "notPublished";
 
-async function call<T>(url: string, init?: RequestInit): Promise<{ ok: true; body: T } | { ok: false; error: string }> {
+/** Answers that stay the same however often one asks: refused, not there, already finished, too large. */
+const FOR_GOOD = [400, 404, 409, 413];
+/** "passing": the failure may be over in a moment (no connection, a busy server), so it is worth trying again. */
+type Result<T> = { ok: true; body: T } | { ok: false; error: string; passing: boolean };
+
+async function call<T>(url: string, init?: RequestInit): Promise<Result<T>> {
   try {
     const res = await fetch(url, { cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
     const body = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, body: body as T } : { ok: false, error: body.error ?? "failed" };
+    return res.ok ? { ok: true, body: body as T } : { ok: false, error: body.error ?? "failed", passing: !FOR_GOOD.includes(res.status) };
   } catch {
-    return { ok: false, error: "offline" };
+    return { ok: false, error: "offline", passing: true };
   }
 }
+/** Gives up a request that hangs, so that it can be sent again. Older browsers wait for their own limit. */
+const patience = () => (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(30_000) : undefined);
 
 const store = {
   get: (k: string) => {
@@ -50,7 +57,8 @@ export function deviceKey(studyId: string) {
   return v;
 }
 
-export type SavedAttempt = { sid: string; token: string; step: number };
+/** Where the participant is, with the link's parameters (a panel ID), which the server stores only after consent. */
+export type SavedAttempt = { sid: string; token: string; step: number; params?: Record<string, string> };
 const attemptKey = (studyId: string, test: boolean) => `asdaa-attempt-${studyId}${test ? "-test" : ""}`;
 
 export const attempts = {
@@ -66,7 +74,7 @@ export const attempts = {
 };
 
 export const runApi = {
-  load: (id: string, test: boolean) => call<{ study: Study; state: RunState }>(`/api/run/${encodeURIComponent(id)}${test ? "?test=1" : ""}`),
+  load: (id: string, test: boolean) => call<{ study: Study | null; state: RunState }>(`/api/run/${encodeURIComponent(id)}${test ? "?test=1" : ""}`),
 
   /** Starts an attempt. A preview may ask for a particular condition (factor id → level id). */
   start: (id: string, lang: Lang, params: Record<string, string>, test: boolean, preview?: Record<string, string>) =>
@@ -75,7 +83,8 @@ export const runApi = {
       body: JSON.stringify({ lang, params, test, deviceKey: deviceKey(id), preview: test ? preview : undefined }),
     }),
 
-  resume: (sid: string, token: string) => call<{ session: Session }>(`/api/run/session/${encodeURIComponent(sid)}`, { headers: { "x-session-token": token } }),
+  /** The attempt as stored, and the study in the version it started with (not for a preview). */
+  resume: (sid: string, token: string) => call<{ session: Session; study?: Study }>(`/api/run/session/${encodeURIComponent(sid)}`, { headers: { "x-session-token": token }, signal: patience() }),
 
   save: (session: Session, token: string, keepalive = false) =>
     call<{ saved: true; quotaFull?: boolean }>(`/api/run/session/${encodeURIComponent(session.id)}`, {
@@ -83,6 +92,7 @@ export const runApi = {
       body: JSON.stringify(session),
       headers: { "x-session-token": token },
       keepalive,
+      signal: patience(),
     }),
 };
 

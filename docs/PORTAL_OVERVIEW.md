@@ -42,6 +42,8 @@ The researcher's workspace for building and running studies.
 - Participants open the link on any device. **No account is needed.** The link can carry an ID from a panel such as Prolific.
 - The link's language (`/en/...` or `/ar/...`) decides the study language.
 - If a participant closes the page, opening the link again in the same browser continues where they stopped.
+- Each step is stored before the next one is shown. Without a connection the page says so and keeps trying, so a completion code always belongs to stored answers.
+- The panel's ID is stored only once the participant agrees to take part.
 - Unfinished attempts are kept and marked; the researcher decides whether to use them.
 - Declining consent, failing a screening question, or a full quota ends the study politely and sends panel participants back with the right return link.
 

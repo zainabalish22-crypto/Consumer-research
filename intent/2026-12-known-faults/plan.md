@@ -1,0 +1,58 @@
+# Plan: fix the faults the automatic tests found
+
+No separate spec: each fault has one clear right behaviour, written as a test. Numbers follow the list in `intent/2026-12-tests-and-ci/spec.md`; 12 is the panel ID.
+
+## A. Taking part (1, 2, 3, 4)
+**The page: `src/components/run/Runner.tsx`, `src/lib/study/runApi.ts`**
+- **Nobody moves on before the server has their answers.** Every step change is sent, and repeated after 1, 2, 4, then every 5 seconds until it is stored. After 4 seconds, or at the first failure, the page says the step is not saved yet and to keep the page open. So the place kept in the browser is never ahead of the stored answers, the ending and its code appear only for a stored ending, and a quota is checked where its question is asked.
+- **One save at a time, always the newest state,** so an older save cannot arrive after a newer one. A request that hangs is given up after 30 seconds and repeated. Continue pressed twice counts once.
+- **What the server answers is taken over,** also to the page's own saves: "quota full" shows that page; "finished" (a reply was lost, or it ended in another tab) reads the stored attempt and shows its ending; "not found" (the researcher deleted it) stops the visit. Refused for good (too large): a page that says so and asks to open the link again; the place is kept.
+- **Coming back:** the place is forgotten only when the server says the attempt does not exist, or once a stored ending has been shown. A study that allows repeats therefore starts afresh on the next visit.
+
+**The server: `src/lib/server/studies.ts`, `api/run/session/[id]`**
+- A save changes only an attempt that is still active, in the same statement; otherwise the answer is "finished". Today a background save written a moment after the last one reopens the attempt without its last answers (found in the plan's review).
+- Answers are added to those stored, so an old tab cannot remove newer ones.
+- Coming back returns the study in the version the attempt started with, with today's run settings. Previews keep the draft that `api/run/[id]` gives after checking access; the attempt's token alone never gives a draft.
+- A quota is checked when the answer that belongs to it is first stored; somebody let in is never turned away later. So that slow studies do not go over their target, a place is held for 30 minutes after a participant's last save (was: after their start). Balancing the conditions still counts from the start.
+
+## B. Before consent (12)
+- `api/run/[id]/start`: when this participant's own sequence of steps has a consent step, no link parameter is stored. The reply carries them inside `session.params` as today, also for pages opened before the deploy, and the page keeps them in the participant's browser beside their place.
+- `saveSession` stores them with the save that brings `consent_version` for the first time, and only if they hold the panel ID the attempt was started with. Without a consent step they are stored at the start, as today.
+- The once-per-panel-ID rule works from the first moment: `panel_id` now holds a one-way code made from the study and the panel ID. It is still a pseudonym (whoever has the panel's list could make the same code), so it is used for this rule only, never shown or exported, and deleted when somebody declines. Rows from before keep the plain ID and are still recognised.
+- Declining, when nothing was agreed before, leaves only the outcome, the times, the language, the condition and the random device key. Somebody who agreed and declines a second consent step keeps their answers, as today, marked "declined"; what to do then is the owners' decision.
+- The hint under "Panel ID name in the link" says so, in both languages.
+- Not done: cleaning rows stored before this. That changes researchers' data, so the owners decide.
+
+## C. Drafts and requests (6, 9, 10)
+- `publishedStudy` gives no study when nothing is published; the page needs only the state.
+- A save without answers, events and flags of the right kind gets 400. Only the containers are checked, so an odd answer can never cost a participant their data.
+- `starts_with` instead of `like` when labels are deleted.
+
+## D. Files for the researcher (5, 7, 8)
+`src/lib/study/export.ts`, `spss.ts`, `src/lib/tools/csv.ts`
+- The participants file has a column for every answer in the responses, not only those the current study asks for. Removed options and rows, and "none of these" and similar in multiple choice, join their question. An answer to a renamed or removed question gets one column as stored, and so does `consent_version` (until now never exported). The codebook names them; the SPSS file does not. As a participant's browser could make up names, at most 200 such columns are added, those most people have first.
+- One CSV writer (`toCsv`), so the guard also covers the tools' files, which hold the same open answers and posts. Text that a spreadsheet would run (starts with `=`, `+`, `-`, `@`, a tab or a return) gets an apostrophe in front, the usual protection, in headers too. Numbers, a lone sign, account names and posts that open with a mention stay as they are, unless they call a function or point to another file.
+- Codebook and SPSS list the condition columns the participants file has.
+
+## E. Anonymising (11)
+- The dots after a replaced name stay.
+
+## F. Tests and records
+- The known-fault tests move to the files they belong to; the two known-fault files go. New ones, server: a background save racing the last one; two tabs; a page opened before the deploy; parameters before consent, after it, after declining, with a consent step only some see, with another panel ID; rows from before; no draft for a token; a 40-minute study at its quota. Browser: the reply to the last save lost; a reload while a page or the last step is not stored; a deleted response; the quota page after a lost reply; a step the server refuses; a second visit when repeats are allowed; the notice in both languages.
+- `DECISIONS.md`, `docs/ASDAA_LAB_COMPLETE_GUIDE.md` (panel IDs, columns), `tests/README.md`, `evals/README.md` (key, limit, who and when), the fault list marked as fixed.
+
+## Risks
+- **A server or connection that stays down** now holds participants where they are, instead of letting them go on with answers that are lost. That is the point, but the notice must be clear.
+- **Pages opened before this goes live** still have the old faults until reloaded; they can finish as before.
+- **Researchers who match screened-out or declined people by panel ID** in the export no longer find those who left before consent. The panel's return links still carry the ID.
+- **Somebody who declined** can come back and agree on another device, or on the same one under the panel-only rule. Today they are refused.
+- **A leading apostrophe** changes the exported text of some answers and posts.
+
+## Planner's review (2026-12-28)
+Taken in: the race that reopens a finished attempt, endings for failures that do not pass, the hanging request, the place ahead of the server, panel IDs lost or swapped, made-up column names, quotas in long studies, honest wording about the code. Not taken: storing nothing at all before consent and comparing plain IDs later (it needs a second refusal in the middle of a visit, and somebody screened out before consent could try again).
+
+## Independent review (2026-12-28)
+Taken in: an older answer could repeat a built-in column's name (`status`); the quota is checked again when somebody repeats a step with another answer; attention flags are added up like answers; one unexpected error no longer stops later saves; ordinary posts that open with a mention get no apostrophe; the page fades while a slow save runs; two more browser tests. Left as it is, because it is rare: after a lost reply and a reload, answers that the repeated step no longer asks for stay stored, and two tabs of one participant saving in the same instant can still drop each other's newest answer.
+
+## Proof
+`npm run lint`, `typecheck`, `npm test`, `build`, `test:browser`; the notice looked at in `/en` and `/ar`; each fix taken back once to see its test fail.

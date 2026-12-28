@@ -1,7 +1,8 @@
 import { currentUser } from "@/lib/auth";
-import { alreadyTookPart, assignmentFor, createSession, draftForOwner, publishedStudy } from "@/lib/server/studies";
+import { alreadyTookPart, assignmentFor, createSession, draftForOwner, linkParams, publishedStudy } from "@/lib/server/studies";
 import { fail, ok, readJson } from "@/lib/server/http";
-import { DEFAULT_SETTINGS, SIMULATED, type Lang, type Study } from "@/lib/study/types";
+import { planSteps } from "@/lib/study/engine";
+import { DEFAULT_SETTINGS, type Lang, type Study } from "@/lib/study/types";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +31,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!study) return fail("notFound", 404);
 
   // Link parameters are kept as given (shortened), e.g. a panel's participant ID.
-  const linkParams: Record<string, string> = {};
-  for (const [k, v] of Object.entries(body.params ?? {}).slice(0, 20)) if (k !== "test" && k !== SIMULATED) linkParams[k.slice(0, 60)] = String(v).slice(0, 200);
+  const given = linkParams(body.params);
   const panelParam = study.settings?.panelParam || DEFAULT_SETTINGS.panelParam;
-  const panelId = linkParams[panelParam] || null;
+  const panelId = given[panelParam] || null;
   const deviceKey = typeof body.deviceKey === "string" ? body.deviceKey.slice(0, 80) : null;
   if (!test && (await alreadyTookPart(study, deviceKey, panelId))) return fail("repeat", 409);
 
@@ -41,11 +41,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // The condition: balanced on the server; a preview may choose one.
   const preview = test && body.preview && typeof body.preview === "object" ? body.preview : test ? {} : undefined;
   const assignment = await assignmentFor(study, preview);
+  // Somebody who will be asked to agree first has none of them stored until then; their page keeps them.
+  const asks = planSteps(study, assignment, "").some((s) => s.block.type === "consent");
   const startedAt = new Date().toISOString();
   const { session, token } = await createSession(
-    { studyId: study.id, version: study.version, test, lang, status: "active", startedAt, params: linkParams, answers: {}, flags: [], events: [{ t: 0, type: "session_start", data: { lang } }], assignment },
+    { studyId: study.id, version: study.version, test, lang, status: "active", startedAt, params: asks ? {} : given, answers: {}, flags: [], events: [{ t: 0, type: "session_start", data: { lang } }], assignment },
     test ? null : deviceKey,
     test ? null : panelId,
   );
-  return ok({ session, token });
+  return ok({ session: { ...session, params: given }, token });
 }

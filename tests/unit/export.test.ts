@@ -98,6 +98,71 @@ describe("participants file", () => {
   });
 });
 
+describe("answers from an earlier version of the study", () => {
+  const before = study([section("a", [q("short", "why"), q("multiple", "used"), q("matrix", "grid", { rows: opt("x", "y"), options: opt(1, 2) }), q("numeric", "age")])]);
+  const after = study([section("a", [q("short", "reason"), q("multiple", "used", { options: opt(1, 2), extra: "none" }), q("matrix", "grid", { rows: opt("y"), options: opt(1, 2) }), q("multiple", "age")])], { id: before.id });
+  const old = session(before, { answers: { consent_version: "3", why: "my answer", used: ["1", "3"], grid: { ox: "2", oy: "1" }, age: 34 } });
+  const now = session(after, { version: 2, answers: { consent_version: "4", reason: "new answer", used: ["none"], grid: { oy: "2" }, age: ["1"] } });
+  const rows = read(participantsCsv(after, [old, now]));
+
+  it("are all in the participants file, next to today's", () => {
+    expect(rows[0]).toMatchObject({ consent_version: "3", why: "my answer", reason: "", used_1: "1", used_2: "0", used_3: "1", used_none: "0", grid_1: "1", grid_ox: "2", age: "34", age_1: "" });
+    expect(rows[1]).toMatchObject({ consent_version: "4", why: "", reason: "new answer", used_1: "0", used_3: "0", used_none: "1", grid_1: "2", grid_ox: "", age: "", age_1: "1" });
+  });
+
+  it("are named in the codebook, and not in the SPSS file", () => {
+    const { header } = participantsTable(after, [old, now]);
+    const codebook = read(codebookCsv(after, [old, now]));
+    expect(codebook.map((r) => r.variable).filter((v) => !header.includes(v))).toEqual([]);
+    expect(codebook.map((r) => r.variable)).toEqual(expect.arrayContaining(["consent_version", "why", "used_3", "used_none", "grid_ox", "age"]));
+    expect(codebook.find((r) => r.variable === "why")).toMatchObject({ type: "earlier version", label_ar: "إجابات من نسخة سابقة من الدراسة" });
+    expect(spssSyntax(after, "en")).not.toMatch(/ why /);
+  });
+
+  it("get their own column when the name is taken today", () => {
+    const row = read(participantsCsv(after, [session(before, { answers: { used_1: "typed", used: ["2"] } })]))[0];
+    expect([row.used_1, row.used_1_earlier]).toEqual(["0", "typed"]);
+  });
+
+  it("never give the file two columns of one name, and the codebook names each of them", () => {
+    const one = study([section("a", [q("short", "q1"), q("multiple", "used", { options: opt(1) }), q("matrix", "grid", { rows: opt("x", "y"), options: opt(1, 2) })])], { design: design([D]) });
+    const answers = { status: "s", lang: "l", param_pid: "p", cond_disclosure: "c", searches: "n", q1_earlier: "e", grid_1: "g", used_1: "u", used_1_earlier: "v", q1: "now", used: ["1", "1_earlier"], grid: { ox: "1", "2": "2" } };
+    const people = [session(one, { answers, params: { pid: "7" }, assignment: { between: { D: "Dai" }, orders: {} } })];
+    const { header, rows } = participantsTable(one, people);
+    expect(header.filter((h, i) => header.indexOf(h) !== i)).toEqual([]);
+    const row = Object.fromEntries(header.map((h, i) => [h, rows[0][i]]));
+    // Today's columns keep their names and values; nothing of the rest is lost.
+    expect(row).toMatchObject({ status: "completed", lang: "en", param_pid: "7", cond_disclosure: "ai", searches: 0, q1: "now", used_1: 1, grid_1: "1", grid_2: "" });
+    expect(row).toMatchObject({ status_earlier: "s", lang_earlier: "l", param_pid_earlier: "p", cond_disclosure_earlier: "c", searches_earlier: "n", grid_1_earlier: "g", grid_2_earlier: "2" });
+    for (const v of ["e", "u", "v"]) expect(rows[0]).toContain(v);
+    const codebook = read(codebookCsv(one, people)).map((r) => r.variable);
+    expect(codebook).toEqual(header.filter((h) => codebook.includes(h)));
+    expect(header.filter((h) => h.includes("_earlier")).filter((h) => !codebook.includes(h))).toEqual([]);
+  });
+
+  it("cannot be flooded with made-up names: what most people answered stays", () => {
+    const made = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`a${i}`, "x"]));
+    const { header } = participantsTable(after, [old, session(before, { answers: { why: "second", ...made, used: Object.keys(made) } })]);
+    expect(header).toContain("why");
+    expect(header.length).toBeLessThan(320);
+  });
+});
+
+describe("text that a spreadsheet would run", () => {
+  const cellOf = (why: unknown) => read(participantsCsv(study([section("a", [q("short", "why")])]), [session(s, { answers: { why: why as string } })]))[0].why;
+  it.each(["=1+1", "+1+1", "-1+1", "@SUM(1)", "- not good", "\t=1+1", "=cmd|'/c calc'!A0", "@SUM (1)", "@A1 cmd|'/c calc'!A0", "@A1 'http://x'!name", "+973-3300"])("%j is not a live formula", (text) => {
+    expect(cellOf(text)).toBe(`'${text}`);
+  });
+  it.each(["-5", "+97333000000", "-3.5e-7", "-5%", "+966 5555 1234", "@noor", "@نور_1", "@noor شكرا جزيلا!", "@noor-ali", "@noor@mastodon.social, thanks", "-", "1+1", "a=b", -5, 0])("%j stays as it is", (text) => {
+    expect(cellOf(text)).toBe(String(text));
+  });
+  it("neither in a column's name nor in a link's parameter", () => {
+    const csv = participantsCsv(study([]), [session(s, { params: { pid: "=1+1" }, answers: { "=2+2": "x" } })]);
+    expect(csv).toContain("'=2+2");
+    expect(csv).toContain(",'=1+1,");
+  });
+});
+
 describe("codebook, events and SPSS file", () => {
   it("describes exactly the question and condition columns of the participants file, in the same order", () => {
     const { header } = participantsTable(s, [person]);
@@ -118,6 +183,13 @@ describe("codebook, events and SPSS file", () => {
     const labelled = [...spssSyntax(s, "ar").split("VALUE LABELS")[0].matchAll(/^ {2}(\S+) '/gm)].map((m) => m[1]);
     expect(labelled.length).toBeGreaterThan(8);
     expect(labelled.filter((v) => !header.includes(v))).toEqual([]);
+  });
+
+  it("the codebook and the SPSS file name only columns that are in the data", () => {
+    const one = study([section("a", [q("single", "x")])], { design: design([factor("B", "brand", "within", "only"), factor("E", "empty", "between")]) });
+    const { header } = participantsTable(one, []);
+    const labelled = [...spssSyntax(one, "en").split("VALUE LABELS")[0].matchAll(/^ {2}(\S+) '/gm)].map((m) => m[1]);
+    expect([...read(codebookCsv(one)).map((r) => r.variable), ...labelled].filter((name) => !header.includes(name))).toEqual([]);
   });
 
   it("writes one row per event and says which are tests", () => {

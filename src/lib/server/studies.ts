@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { assign, betweenFactors, usageOf } from "@/lib/study/engine";
-import { DEFAULT_SETTINGS, SIMULATED, type Assignment, type Design, type Session, type Study } from "@/lib/study/types";
+import { DEFAULT_SETTINGS, SIMULATED, type Answer, type Assignment, type Design, type Session, type Study } from "@/lib/study/types";
 
 /**
  * Studies, published versions and participant sessions, stored in the database. Researcher
@@ -130,7 +130,7 @@ export async function listSessions(userId: string, studyId: string): Promise<Ses
 
 export async function deleteSession(ownerId: string, sessionId: string) {
   // Coding labels for this response go with it.
-  await sql`delete from coding_labels l using studies s where s.id = l.study_id and s.owner_id = ${ownerId} and l.unit like ${sessionId + ":%"}`;
+  await sql`delete from coding_labels l using studies s where s.id = l.study_id and s.owner_id = ${ownerId} and starts_with(l.unit, ${sessionId + ":"})`;
   await sql`delete from sessions_run r using studies s where r.id = ${sessionId} and s.id = r.study_id and s.owner_id = ${ownerId}`;
 }
 
@@ -155,12 +155,12 @@ export async function deleteSimulated(ownerId: string, studyId: string) {
 
 export type RunState = "open" | "closed" | "notPublished";
 
-/** The newest published version, and whether it is accepting participants. */
-export async function publishedStudy(id: string): Promise<{ study: Study; state: RunState } | null> {
+/** The newest published version, and whether it is accepting participants. A draft stays with its researchers. */
+export async function publishedStudy(id: string): Promise<{ study: Study | null; state: RunState } | null> {
   const rows = await sql<{ data: Study; published_version: number | null }>`select data, published_version from studies where id = ${id}`;
   const row = rows[0];
   if (!row) return null;
-  if (!row.published_version) return { study: row.data, state: "notPublished" };
+  if (!row.published_version) return { study: null, state: "notPublished" };
   const v = await sql<{ data: Study }>`select data from study_versions where study_id = ${id} and version = ${row.published_version}`;
   // Run settings are live: read from the draft, so they apply without republishing.
   const live = { ...DEFAULT_SETTINGS, ...row.data.settings };
@@ -169,11 +169,31 @@ export async function publishedStudy(id: string): Promise<{ study: Study; state:
   return { study, state: closed ? "closed" : "open" };
 }
 
+/** The study as this attempt started it, with today's run settings. Not for a preview: a draft needs its researcher. */
+export async function studyOf(session: Session): Promise<Study | undefined> {
+  if (session.test) return undefined;
+  const rows = await sql<{ data: Study; settings: Study["settings"] | null }>`select v.data, s.data->'settings' as settings from study_versions v join studies s on s.id = v.study_id where v.study_id = ${session.studyId} and v.version = ${session.version}`;
+  return rows[0] && { ...rows[0].data, settings: { ...DEFAULT_SETTINGS, ...rows[0].settings } };
+}
+
 /** The draft, for a preview by the owner or a researcher it is shared with. */
 export async function draftForOwner(userId: string, id: string) {
   const r = await getStudy(userId, id);
   return r ? r.study : null;
 }
+
+/** A link's parameters as they are stored: at most 20, shortened, without the names the site itself uses. */
+export function linkParams(given: Record<string, unknown> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(given ?? {}).slice(0, 20)) if (k !== "test" && k !== SIMULATED) out[k.slice(0, 60)] = String(v).slice(0, 200);
+  return out;
+}
+
+/**
+ * What is kept of a panel ID for the once-per-panel-ID rule: a one-way code for this study, so
+ * that the ID itself need not be stored before consent. Still a pseudonym; never shown or exported.
+ */
+const panelCode = (studyId: string, panelId: string) => sha(`${studyId}:${panelId}`);
 
 /**
  * Whether this device or panel ID has already taken part, under the study's repeat rule.
@@ -185,8 +205,10 @@ export async function alreadyTookPart(study: Study, deviceKey: string | null, pa
   const byDevice = (rule === "device" || rule === "both") && !!deviceKey;
   const byPanel = (rule === "panel" || rule === "both") && !!panelId;
   if (!byDevice && !byPanel) return false;
+  // Older attempts hold the panel ID itself, not its code.
+  const code = panelId && panelCode(study.id, panelId);
   const rows = await sql`select 1 from sessions_run where study_id = ${study.id} and not test
-    and ((${byDevice} and device_key = ${deviceKey}) or (${byPanel} and panel_id = ${panelId})) limit 1`;
+    and ((${byDevice} and device_key = ${deviceKey}) or (${byPanel} and panel_id in (${code}, ${panelId}))) limit 1`;
   return rows.length > 0;
 }
 
@@ -195,7 +217,7 @@ export async function createSession(session: Omit<Session, "id">, deviceKey: str
   const token = randomBytes(24).toString("base64url");
   const full: Session = { ...session, id };
   await sql`insert into sessions_run (id, study_id, version, test, status, device_key, panel_id, token_hash, data)
-    values (${id}, ${session.studyId}, ${session.version}, ${session.test}, ${session.status}, ${deviceKey}, ${panelId}, ${sha(token)}, ${json(full)}::jsonb)`;
+    values (${id}, ${session.studyId}, ${session.version}, ${session.test}, ${session.status}, ${deviceKey}, ${panelId && panelCode(session.studyId, panelId)}, ${sha(token)}, ${json(full)}::jsonb)`;
   return { session: full, token };
 }
 
@@ -222,7 +244,8 @@ export async function sessionByToken(id: string, token: string): Promise<Session
   return rows[0]?.data ?? null;
 }
 
-// Balancing and quotas count completed sessions and ones started in the last 30 minutes.
+// Balancing counts completed sessions and ones started in the last 30 minutes. Quotas count
+// completed sessions and ones still being answered (saved in the last 30 minutes).
 
 /**
  * The condition for a new participant: the least-used combination of levels, counting
@@ -248,15 +271,17 @@ async function designOf(session: Session): Promise<Design | undefined> {
   return rows[0]?.d ?? undefined;
 }
 
-/** Whether this participant's screening answer falls in a quota that is already full. */
-async function quotaFull(session: Session): Promise<boolean> {
+/**
+ * Whether a new screening answer falls in a quota that is already full. A group that a
+ * participant was let into with an earlier save is not checked again.
+ */
+async function quotaFull(session: Session, before: Session): Promise<boolean> {
   const quotas = (await designOf(session))?.quotas ?? [];
   for (const q of quotas) {
-    const answer = session.answers[q.variable];
-    const hit = Array.isArray(answer) ? answer.includes(q.value) : answer !== undefined && String(answer) === q.value;
-    if (!hit) continue;
+    const hit = (answer?: Answer) => (Array.isArray(answer) ? answer.includes(q.value) : answer !== undefined && String(answer) === q.value);
+    if (!hit(session.answers[q.variable]) || hit(before.answers[q.variable])) continue;
     const rows = await sql<{ n: number }>`select count(*)::int as n from sessions_run
-      where study_id = ${session.studyId} and not test and id <> ${session.id} and (status = 'completed' or (status = 'active' and started_at > now() - interval '30 minutes'))
+      where study_id = ${session.studyId} and not test and id <> ${session.id} and (status = 'completed' or (status = 'active' and updated_at > now() - interval '30 minutes'))
       and (data->'answers'->>${q.variable} = ${q.value} or (jsonb_typeof(data->'answers'->${q.variable}) = 'array' and data->'answers'->${q.variable} ? ${q.value}))`;
     if ((rows[0]?.n ?? 0) >= q.target) return true;
   }
@@ -265,24 +290,40 @@ async function quotaFull(session: Session): Promise<boolean> {
 
 const FINAL = new Set(["completed", "screened", "declined"]);
 
+/** The answer that says a participant agreed to take part. */
+const AGREED = "consent_version";
+
 /**
- * Saves progress. A finished session can no longer be changed. A participant whose screening
- * answer falls in a full quota is screened out ("quotaFull").
+ * Saves progress. Only an attempt that is still active changes, however many saves arrive at
+ * once. A participant whose screening answer falls in a full quota is screened out ("quotaFull").
  */
 export async function saveSession(id: string, token: string, next: Session): Promise<"ok" | "notFound" | "finished" | "quotaFull"> {
-  const current = await sessionByToken(id, token);
-  if (!current) return "notFound";
+  const rows = await sql<{ data: Session; panel_id: string | null }>`select data, panel_id from sessions_run where id = ${id} and token_hash = ${sha(token)}`;
+  if (!rows.length) return "notFound";
+  const { data: current, panel_id } = rows[0];
   if (FINAL.has(current.status)) return "finished";
-  // Identity fields stay as they were created; only progress changes.
-  const merged: Session = { ...next, id: current.id, studyId: current.studyId, version: current.version, test: current.test, startedAt: current.startedAt, params: current.params, assignment: current.assignment };
+  // Identity fields stay as they were created; only progress changes. Answers and flags are added
+  // to the stored ones, so an old tab cannot take newer ones away.
+  const answers = { ...current.answers, ...next.answers };
+  let merged: Session = { ...next, id: current.id, studyId: current.studyId, version: current.version, test: current.test, startedAt: current.startedAt, params: current.params, assignment: current.assignment, answers, flags: [...new Set([...current.flags, ...next.flags])] };
   let status = ["active", ...FINAL].includes(merged.status) ? merged.status : "active";
+  // The link's parameters are stored once the participant agrees, if they hold the panel ID they started with.
+  if (AGREED in answers && !(AGREED in current.answers) && !Object.keys(current.params).length) {
+    const given = linkParams(next.params);
+    if (!panel_id || Object.values(given).some((v) => panelCode(current.studyId, v) === panel_id)) merged.params = given;
+  }
+  // Nothing is kept of somebody who never agreed, but that they declined.
+  const nothing = status === "declined" && !(AGREED in answers);
+  if (nothing) merged = { ...merged, params: {}, answers: {}, flags: [], events: [], basket: undefined };
   let full = false;
-  if (status !== "declined" && Object.keys(merged.answers).length && (await quotaFull(merged))) {
+  if (status !== "declined" && Object.keys(answers).length && (await quotaFull(merged, current))) {
     full = true;
     status = "screened";
     merged.flags = [...new Set([...merged.flags, "quota_full"])];
     merged.finishedAt ??= new Date().toISOString();
   }
-  await sql`update sessions_run set data = ${json({ ...merged, status })}::jsonb, status = ${status}, updated_at = now() where id = ${id}`;
+  const saved = await sql`update sessions_run set data = ${json({ ...merged, status })}::jsonb, status = ${status}, updated_at = now(),
+    panel_id = case when ${nothing} then null else panel_id end where id = ${id} and status = 'active' returning id`;
+  if (!saved.length) return "finished";
   return full ? "quotaFull" : "ok";
 }

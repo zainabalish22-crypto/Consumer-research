@@ -94,6 +94,10 @@ describe("removing names", () => {
     expect(r.key).toEqual([["A001", "Noor"], ["A002", "sara"]]);
     expect(JSON.stringify(r.rows)).not.toMatch(/noor|sara|3312|٣٣١٢/i);
   });
+
+  it("keeps the end of a sentence when the name before it is replaced", () => {
+    expect(anonymiseTable(["text"], [["thanks @noor."], ["wait @noor... @sara.a!"], ["just @... dots"]], [], ["text"]).rows).toEqual([["thanks @A001."], ["wait @A001... @A002!"], ["just @... dots"]]);
+  });
 });
 
 /** A small compressed .xlsx, laid out like Excel's own. */

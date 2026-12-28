@@ -228,7 +228,7 @@ When a participant starts, the server gives them the **least-filled condition**,
 
 ### 7.3 Quotas
 
-Targets on answers to a screening question (single choice or dropdown), e.g. "Woman: 135". When a group is full, a new participant with that answer sees **"this study is full"** and is sent back through the panel's screened-out link. Quotas can be combined with conditions.
+Targets on answers to a screening question (single choice or dropdown), e.g. "Woman: 135". When a group is full, a new participant with that answer sees **"this study is full"** and is sent back through the panel's screened-out link. The quota is checked once, when that answer is stored: somebody let in is never turned away later. A place is held for 30 minutes after a participant's last save, so a group can end slightly above its target when somebody returns after a longer break. Quotas can be combined with conditions.
 
 ### 7.4 What can change per condition
 
@@ -318,7 +318,7 @@ For each store (v1 = the first store): `v1_approached` (0/1), `v1_entered` (0/1)
 - **Participant link:** `https://www.asdaalab.com/en/s/<study-id>` (or `/ar/...`). For panels, add the participant's ID, e.g. `?pid={{%PROLIFIC_PID%}}`.
 - **Run settings** (Settings tab, apply immediately without republishing):
   - **Taking part more than once:** once per device and once per panel ID (default), once per device, once per panel ID, or allow repeats.
-  - **Panel ID name in the link:** default `pid` (Prolific uses `PROLIFIC_PID`).
+  - **Panel ID name in the link:** default `pid` (Prolific uses `PROLIFIC_PID`). The ID and any other link parameters are stored once the participant agrees to take part. Until then only a one-way code of the ID is kept, to stop people taking part twice; it is never exported, and is deleted if they decline. In a study without a consent step they are stored at the start.
   - **Panel return links** for **completed**, **screened out** and **declined consent**; `{pid}` in a link is replaced by the participant's ID.
   - **Closing date:** after it, the link says the study is closed.
 - **Close study / Reopen study** buttons at the top.
@@ -334,9 +334,9 @@ For each store (v1 = the first store): `v1_approached` (0/1), `v1_entered` (0/1)
 4. **Consent:** declining ends the study (and returns panel participants through the declined link).
 5. **Screening / quota:** a screening answer or full quota ends the study politely (screened-out link).
 6. **Condition:** assigned on the server at the start; the participant never sees which.
-7. **Closing the page** and opening the link again in the same browser continues where they stopped.
+7. **Closing the page** and opening the link again in the same browser continues where they stopped, in the version they started. Each step is stored before the next one is shown.
 8. **End page:** thank-you text and completion code; panel participants are sent back automatically after a few seconds (or with a button).
-9. **Messages a participant may see:** not available, not open yet, closed, already taken part, study full, connection problem.
+9. **Messages a participant may see:** not available, not open yet, closed, already taken part, study full, connection problem, last step not saved yet (the page keeps trying), last step could not be saved (open the link again to repeat it).
 
 ---
 
@@ -362,7 +362,7 @@ For each store (v1 = the first store): `v1_approached` (0/1), `v1_entered` (0/1)
 | `codebook.csv` | Every column with its label in English and Arabic, type and values |
 | `labels.sps` | SPSS syntax: variable labels and value labels for `participants.csv` |
 
-All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
+All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly. Text that a spreadsheet could run as a formula (it starts with `=`, `+`, `-`, a tab or a return, or is a function call starting with `@`) has an apostrophe in front; numbers, account names and ordinary posts that open with a mention do not.
 
 ### 12.3 Columns of `participants.csv`
 
@@ -376,8 +376,10 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly.
 | `cond_<factor>` | Between-subjects level (value) |
 | `order_<factor>` | Within-subjects order, e.g. `A>B>C` |
 | `started_at`, `finished_at`, `duration_s` | Timing |
-| `param_<name>` | Link parameters, e.g. `param_pid` |
+| `param_<name>` | Link parameters, e.g. `param_pid`; empty for people who left or declined before agreeing to take part |
 | one column per question | e.g. `q1`; matrices `q5_1`, `q5_2`…; multiple choice `q3_<value>` (0/1); ranking `q4_rank_<value>`; repeated sections `trust_A`… |
+| `consent_version` | Version of the consent text the participant agreed to |
+| answers from earlier versions | Questions renamed or removed since keep a column under their old name; removed options and rows are added to their question; `_earlier` follows a name that is already taken |
 | village columns | see [9.5](#95-village-data-columns) |
 | `attention_failed` | Variables of failed attention checks |
 | `basket_items`, `basket_value` | Final basket |

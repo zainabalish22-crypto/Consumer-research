@@ -2,6 +2,21 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · The faults the tests found, and panel IDs before consent
+
+Husain's choices: fix the eleven faults listed in `intent/2026-12-tests-and-ci/spec.md`, and follow best practice for panel IDs, so that somebody who declines leaves none. Design and plan: `intent/2026-12-known-faults/`.
+
+- **Nobody moves on before the server has their answers.** Each step is sent until it is stored; meanwhile the page says so and asks to be kept open. The end page and its completion code appear only for a stored, completed response. Before, a dropped connection could give somebody a code for answers that were lost.
+- **Coming back** keeps the participant's place unless the server says the attempt does not exist, and shows the version of the study they started, with today's run settings.
+- **A finished response cannot be reopened or changed,** also when two saves arrive in the same moment, and an old tab cannot remove newer answers.
+- **Quotas:** whoever was let in is never turned away later. A place is held for 30 minutes after a participant's last save (before: after their start), so a slow study keeps to its target. A group can still end slightly above it, when somebody returns after a longer break. Balancing the conditions still counts from the start.
+- **Panel IDs and other link parameters are stored with the participant's agreement, not before.** Until then they stay in the participant's own browser. For the once-per-panel-ID rule the database keeps a one-way code of the ID. That is still a pseudonym, so it serves only this rule, is never shown or exported, and is deleted when somebody declines. What stays of somebody who declines: the outcome, times, language, condition and the random device key. Studies without a consent step store the parameters at the start, as before.
+- **The export has a column for every answer stored,** also for questions, options and rows renamed or removed since, "none of these" in multiple choice, and `consent_version`. The codebook names them, the SPSS file does not. A name that is already taken in the file gets `_earlier` behind it. At most 200 such columns are added, and 50 per question, because a participant's browser could send any name.
+- **Text that a spreadsheet would run as a formula gets an apostrophe in front,** in every CSV file of the platform, the analysis tools included: text starting with `=`, `+`, `-`, a tab or a return, and with `@` when it calls a function or points to another file. Numbers, phone numbers in groups of digits, account names and ordinary posts that open with a mention stay as they are.
+- **An unpublished study is sent to nobody but its researchers.** Before, anybody with the link could read it from the server's reply.
+- **Not done, for the owners to decide:** removing the panel IDs of people who declined before this change, and what to do with the answers of somebody who agrees and then declines a second consent step (they are kept, marked "declined").
+- **No `spec.md` for this change:** each fault already had a test that said how the app should work.
+
 ## 2026-12-28 · Automatic tests on every pull request
 
 Husain's choice: build the tests of `intent/2026-12-tests-and-ci/` now. How to run them: `tests/README.md`.

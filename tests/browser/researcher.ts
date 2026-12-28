@@ -6,7 +6,7 @@ import type { Session, Study } from "@/lib/study/types";
 import { dataFolder } from "./data";
 
 /** A researcher with a new account, signed in on the site in their own browser window. */
-export type Owner = { publish: (s: Study) => Promise<void>; responses: (s: Study) => Promise<Session[]> };
+export type Owner = { publish: (s: Study) => Promise<void>; responses: (s: Study) => Promise<Session[]>; deleteResponses: (s: Study) => Promise<void> };
 
 /** Calls the site as the researcher's own page does, with its cookie. */
 async function ask<T>(page: Page, method: string, url: string, body?: unknown): Promise<T> {
@@ -42,6 +42,7 @@ async function signUp(page: Page): Promise<Owner> {
       await ask(page, "POST", `/api/studies/${s.id}/publish`);
     },
     responses: async (s) => (await ask<{ sessions: Session[] }>(page, "GET", `/api/studies/${s.id}/sessions`)).sessions,
+    deleteResponses: async (s) => void (await ask(page, "DELETE", `/api/studies/${s.id}/sessions`)),
   };
 }
 

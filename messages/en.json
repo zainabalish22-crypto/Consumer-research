@@ -509,7 +509,7 @@
       "repeatPanel": "Once per panel ID",
       "repeatAllow": "Allow repeats",
       "panelParam": "Panel ID name in the link",
-      "panelParamHint": "The name your panel uses for the participant's ID, e.g. PROLIFIC_PID. Default: pid.",
+      "panelParamHint": "The name your panel uses for the participant's ID, e.g. PROLIFIC_PID. Default: pid. The ID is stored once the participant agrees to take part, or at the start if the study has no consent step. Before that, only a code made from it is kept, to stop people taking part twice.",
       "returns": "Panel return links",
       "returnsHint": "Where participants are sent after each outcome (optional). Use '{pid}' where the participant's ID belongs.",
       "return": {
@@ -693,6 +693,7 @@
     "test": "Test session · not real data",
     "declined": "You chose not to take part. Thank you for your time.",
     "finished": "You can close this page.",
+    "unsaved": "Your last step has not been saved yet. Keep this page open and we will keep trying. If this takes long, check your connection.",
     "code": "Your completion code",
     "wait": "Continue in {s} s",
     "notFound": "This study is not available.",
@@ -746,6 +747,7 @@
       "closed": "This study is closed and no longer accepts participants. Thank you for your interest.",
       "repeat": "You have already taken part in this study. Thank you.",
       "offline": "The study could not be loaded. Check your connection and open the link again.",
+      "refused": "Your last step could not be saved. Open the link again to repeat that step.",
       "full": "Thank you for your interest. This study has reached the number of participants it needs from your group.",
       "signIn": "Sign in to the studio to preview this study."
     },

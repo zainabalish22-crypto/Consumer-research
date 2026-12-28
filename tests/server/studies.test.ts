@@ -7,6 +7,7 @@ import * as oneResponse from "@/app/api/sessions/[id]/route";
 import * as sharing from "@/app/api/studies/[id]/sharing/route";
 import * as one from "@/app/api/studies/[id]/route";
 import * as list from "@/app/api/studies/route";
+import * as attempt from "@/app/api/run/session/[id]/route";
 import { sql } from "@/lib/db";
 import type { Session, Study } from "@/lib/study/types";
 import { count, design, factor, q, section, study } from "../helpers/study";
@@ -114,6 +115,23 @@ describe("saving and publishing", () => {
     expect([first.session.version, second.session.version]).toEqual([1, 2]);
   });
 
+  it("somebody who comes back gets the version they started, with today's settings", async () => {
+    const s = await published(owner, simple({ name: "First" }));
+    const a = await takePart(s.id, { gender: "1" }, "active");
+    await published(owner, { ...s, name: "Second", settings: { ...s.settings!, returns: { completed: "https://panel.example/ok" } } });
+    expect((await load(s.id)).body.study.name).toBe("Second");
+    const { body } = await resume(a.session.id, a.token);
+    expect([body.session.version, body.study.name, body.study.version, body.study.settings.returns]).toEqual([1, "First", 1, { completed: "https://panel.example/ok" }]);
+  });
+
+  it("a draft is given to nobody but its researchers, not even with a preview's token", async () => {
+    const s = simple({ name: "Secret draft" });
+    await saveStudy(owner, s);
+    expect((await load(s.id)).body).toEqual({ study: null, state: "notPublished" });
+    const preview = await takePart(s.id, {}, "active", { test: true }, owner);
+    expect(JSON.stringify((await resume(preview.session.id, preview.token)).body)).not.toContain("Secret draft");
+  });
+
   it("lets people who already started finish after the study is closed", async () => {
     const s = await published(owner, simple());
     const a = await takePart(s.id, {}, "active");
@@ -155,6 +173,36 @@ describe("a participant's attempt", () => {
     const s = await published(owner, simple());
     const a = await takePart(s.id, { gender: "1" }, status);
     expect(await put({ ...a.session, answers: { gender: "2" } }, a.token)).toMatchObject({ status: 409, body: { error: "finished" } });
+    expect((await stored(a.session.id)).data.answers).toEqual(status === "declined" ? {} : { gender: "1" });
+  });
+
+  it("stays finished when an older save arrives in the same moment", async () => {
+    const s = await published(owner, simple());
+    for (let i = 0; i < 5; i++) {
+      const a = await takePart(s.id, { gender: "1" }, "active");
+      const last: Session = { ...a.session, answers: { gender: "1", why: "last" }, status: "completed" };
+      const replies = await Promise.all([put(last, a.token), put({ ...a.session, answers: { gender: "1" } }, a.token)]);
+      expect(replies[0].status).toBe(200);
+      expect(await stored(a.session.id)).toMatchObject({ status: "completed", data: { status: "completed", answers: { why: "last" } } });
+    }
+  });
+
+  it("open in two tabs: the older one takes no answers away, and cannot finish it again", async () => {
+    const s = await published(owner, simple());
+    const a = await takePart(s.id, { gender: "1" }, "active");
+    await put({ ...a.session, answers: { gender: "1", why: "newer" }, flags: ["att"] }, a.token);
+    await put({ ...a.session, answers: { gender: "1" } }, a.token);
+    expect((await stored(a.session.id)).data).toMatchObject({ answers: { gender: "1", why: "newer" }, flags: ["att"] });
+    await put({ ...a.session, answers: { gender: "1" }, status: "completed" }, a.token);
+    expect((await put({ ...a.session, answers: {}, status: "screened" }, a.token)).body.error).toBe("finished");
+    expect((await stored(a.session.id)).status).toBe("completed");
+  });
+
+  it("a save that is not an attempt gets an answer, not a crash, and changes nothing", async () => {
+    const s = await published(owner, simple());
+    const a = await takePart(s.id, { gender: "1" }, "active");
+    for (const body of [{}, [], 5, null, { answers: [], events: [], flags: [] }, { answers: {}, events: {}, flags: [] }, { answers: {}, events: [], flags: [], basket: 1 }])
+      expect(await call(null, attempt.PUT, a.session.id, { method: "PUT", body, headers: { "x-session-token": a.token } }), JSON.stringify(body)).toMatchObject({ status: 400, body: { error: "bad" } });
     expect((await stored(a.session.id)).data.answers).toEqual({ gender: "1" });
   });
 
@@ -192,6 +240,75 @@ describe("a participant's attempt", () => {
   });
 });
 
+describe("a panel ID and the link's other parameters", () => {
+  const panel = (more: Partial<Study> = {}) => simple({ settings: { repeat: "panel", panelParam: "pid", returns: {} }, ...more });
+  const link = { params: { pid: "PANEL-7", source: "email" } };
+  const row = async (id: string) => (await sql<{ all: string; panel_id: string | null }>`select row_to_json(r)::text as all, panel_id from sessions_run r where id = ${id}`)[0];
+
+  it("are not stored before the participant agrees, and are from then on", async () => {
+    const s = await published(owner, panel());
+    const a = await takePart(s.id, {}, "active", link);
+    // The participant's page needs them, for the panel's return links.
+    expect(a.session.params).toEqual(link.params);
+    expect((await row(a.session.id)).all).not.toMatch(/PANEL-7|email/);
+    expect((await resume(a.session.id, a.token)).body.session.params).toEqual({});
+    await put({ ...a.session, answers: { consent_version: "3" } }, a.token);
+    expect((await stored(a.session.id)).data.params).toEqual(link.params);
+    await put({ ...a.session, params: { pid: "OTHER" }, answers: { consent_version: "3", gender: "1" }, status: "completed" }, a.token);
+    expect((await stored(a.session.id)).data.params).toEqual(link.params);
+  });
+
+  it("leave nothing behind when the participant declines", async () => {
+    const s = await published(owner, panel({ design: design([D]) }));
+    const a = await takePart(s.id, { gender: "1" }, "active", link);
+    await put({ ...a.session, answers: { gender: "1" }, flags: ["x"], events: [{ t: 1, type: "consent_declined" }], status: "declined" }, a.token);
+    const { all, panel_id } = await row(a.session.id);
+    expect(all).not.toMatch(/PANEL-7|email/);
+    expect(panel_id).toBeNull();
+    const { data } = await stored(a.session.id);
+    expect(data).toMatchObject({ status: "declined", params: {}, answers: {}, flags: [], events: [], assignment: a.session.assignment, lang: "en" });
+  });
+
+  it("somebody who agreed and declines a second consent step keeps their answers, marked as declined", async () => {
+    const s = await published(owner, panel());
+    const a = await takePart(s.id, { consent_version: "3", gender: "1" }, "active", link);
+    await put({ ...a.session, answers: {}, status: "declined" }, a.token);
+    expect(await stored(a.session.id)).toMatchObject({ status: "declined", data: { params: link.params, answers: { consent_version: "3", gender: "1" } } });
+  });
+
+  it("can't be swapped for another panel ID when agreeing", async () => {
+    const s = await published(owner, panel());
+    const a = await takePart(s.id, {}, "active", link);
+    await put({ ...a.session, params: { pid: "SOMEBODY-ELSE" }, answers: { consent_version: "3" } }, a.token);
+    expect((await stored(a.session.id)).data.params).toEqual({});
+  });
+
+  it("are stored at the start for those who are not asked to agree", async () => {
+    const s = panel({ design: design([D]) });
+    const only = { ...s, blocks: s.blocks.map((b) => (b.type === "consent" ? { ...b, showFor: [{ factor: "D", levels: ["Dai"] }] } : b)) };
+    await published(owner, only);
+    const seen: Record<string, number> = {};
+    for (let i = 0; i < 6; i++) {
+      const a = await takePart(s.id, {}, "active", { params: { pid: `P${i}` } });
+      const level = a.session.assignment!.between.D;
+      seen[level] = (seen[level] ?? 0) + 1;
+      expect((await stored(a.session.id)).data.params, level).toEqual(level === "Dai" ? {} : { pid: `P${i}` });
+    }
+    expect(seen).toEqual({ Dai: 3, Dnone: 3 });
+  });
+
+  it("still let nobody take part twice, before and after agreeing, also against responses from before 2026-12-28", async () => {
+    const s = await published(owner, panel());
+    const a = await takePart(s.id, {}, "active", link);
+    expect((await begin(s.id, link)).body.error).toBe("repeat");
+    await put({ ...a.session, answers: { consent_version: "3" }, status: "completed" }, a.token);
+    expect((await begin(s.id, link)).body.error).toBe("repeat");
+    await sql`update sessions_run set panel_id = 'OLD-1' where id = ${a.session.id}`;
+    expect((await begin(s.id, { params: { pid: "OLD-1" } })).body.error).toBe("repeat");
+    expect((await begin(s.id, { params: { pid: "NEW-1" } })).status).toBe(200);
+  });
+});
+
 describe("balance and quotas", () => {
   it("fills conditions evenly by completed responses, whoever leaves early and however many previews there are", async () => {
     const s = await published(owner, simple({ design: design([D]) }));
@@ -213,13 +330,34 @@ describe("balance and quotas", () => {
     await takePart(s.id, { gender: "1" }, "screened");
     await takePart(s.id, { gender: "1" }, "declined");
     const gone = await takePart(s.id, { gender: "1" }, "active");
-    await sql`update sessions_run set started_at = now() - interval '31 minutes' where id = ${gone.session.id}`;
+    await sql`update sessions_run set updated_at = now() - interval '31 minutes' where id = ${gone.session.id}`;
     expect((await takePart(s.id, { gender: "1" })).saved.body.quotaFull).toBe(false);
     expect((await takePart(s.id, { gender: "1" }, "active")).saved.body.quotaFull).toBe(false);
     const third = await takePart(s.id, { gender: "1" }, "active");
     expect(third.saved.body.quotaFull).toBe(true);
     expect(await stored(third.session.id)).toMatchObject({ status: "screened", data: { status: "screened", flags: ["quota_full"] } });
     expect((await takePart(s.id, { gender: "2" })).saved.body.quotaFull).toBe(false);
+  });
+
+  it("a long study keeps to its quota, and never turns away somebody it let in", async () => {
+    const s = await published(owner, simple({ design: design([], [{ id: "1", variable: "gender", value: "1", target: 1 }]) }));
+    const slow = await takePart(s.id, { gender: "1" }, "active");
+    // Forty minutes in, and still answering: the place is taken.
+    await sql`update sessions_run set started_at = now() - interval '40 minutes' where id = ${slow.session.id}`;
+    expect((await takePart(s.id, { gender: "1" })).saved.body.quotaFull).toBe(true);
+    // Away for half an hour: the place goes to somebody else, and they may still finish.
+    await sql`update sessions_run set updated_at = now() - interval '31 minutes' where id = ${slow.session.id}`;
+    expect((await takePart(s.id, { gender: "1" })).saved.body.quotaFull).toBe(false);
+    expect((await put({ ...slow.session, answers: { gender: "1", why: "slow" }, status: "completed" }, slow.token)).body.quotaFull).toBe(false);
+    expect(await stored(slow.session.id)).toMatchObject({ status: "completed", data: { answers: { why: "slow" }, flags: [] } });
+  });
+
+  it("somebody asked again after a lost reply can't slip into a full group", async () => {
+    const s = await published(owner, simple({ design: design([], [{ id: "1", variable: "gender", value: "1", target: 1 }]) }));
+    await takePart(s.id, { gender: "1" });
+    const b = await takePart(s.id, { gender: "2" }, "active");
+    expect((await put({ ...b.session, answers: { gender: "1" } }, b.token)).body.quotaFull).toBe(true);
+    expect((await stored(b.session.id)).status).toBe("screened");
   });
 
   it("counts a multiple-choice answer in each quota it belongs to", async () => {
@@ -250,6 +388,17 @@ describe("deleting", () => {
     expect((await sessionsOf(s)).map((x) => x.test)).toEqual([true]);
     await call(owner, responses.DELETE, s.id, { method: "DELETE", query: "?test=1" });
     expect([(await sessionsOf(s)).length, (await sessionsOf(other)).length]).toEqual([0, 2]);
+  });
+
+  it("one response: its own coding labels go with it, whatever id is asked for", async () => {
+    const s = await published(owner, simple());
+    const [a, b] = [await takePart(s.id, { why: "x" }), await takePart(s.id, { why: "y" })];
+    for (const x of [a, b]) await sql`insert into coding_labels (study_id, coder, unit, label) values (${s.id}, 1, ${`${x.session.id}:why`}, 'positive')`;
+    const units = async () => (await sql<{ unit: string }>`select unit from coding_labels where study_id = ${s.id}`).map((r) => r.unit);
+    for (const id of ["%", "_".repeat(36), ""]) await call(owner, oneResponse.DELETE, id, { method: "DELETE" });
+    expect(await units()).toHaveLength(2);
+    await call(owner, oneResponse.DELETE, a.session.id, { method: "DELETE" });
+    expect(await units()).toEqual([`${b.session.id}:why`]);
   });
 
   it("an account: everything of that researcher goes, and nothing of anybody else", async () => {

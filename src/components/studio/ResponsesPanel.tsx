@@ -70,7 +70,7 @@ export function ResponsesPanel({ study, role = "owner" }: { study: Study; role?:
               {t("analyseSentiment")}
             </Link>
           )}
-          <Button onClick={() => download(`${slug}-codebook.csv`, codebookCsv(study))}>{t("codebook")}</Button>
+          <Button onClick={() => download(`${slug}-codebook.csv`, codebookCsv(study, sessions))}>{t("codebook")}</Button>
           <Button onClick={() => download(`${slug}-labels.sps`, spssSyntax(study, L))}>{t("spss")}</Button>
           {owner && simulated > 0 && <Button onClick={deleteSimulated}>{t("deleteSimulated")}</Button>}
           {owner && (

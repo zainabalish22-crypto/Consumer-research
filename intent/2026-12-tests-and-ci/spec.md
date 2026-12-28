@@ -38,7 +38,7 @@ With the stand-in only the plumbing can be checked: a plan, a build, `finish_bui
 - No change to application code. A fault the tests find is reported below, and its test marked as a known fault, not made to pass.
 
 ## Faults found
-Each has a test that says how it should work and stops at the fault (`tests/server/known-faults.test.ts`, `tests/browser/known-faults.spec.ts`). None is fixed here.
+All eleven are fixed in `intent/2026-12-known-faults/`, and so is the point about panel IDs below. When this list was written, each had a test that said how it should work and stopped at the fault; those tests are now ordinary ones.
 
 Answers or participants lost:
 1. If the connection drops as the last page is sent, the participant sees the end page and code, but their last answers are never stored and the response stays unfinished.
