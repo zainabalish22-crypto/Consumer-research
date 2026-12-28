@@ -2,6 +2,43 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · Automatic tests on every pull request
+
+Husain's choice: build the tests of `intent/2026-12-tests-and-ci/` now. How to run them: `tests/README.md`.
+
+- **What is tested:** the rules that decide a study's outcome (assignment, skip logic, quotas, exports, agreement, network measures), the server's own routes as an owner, editor, viewer, stranger and visitor, the Research Agent and its pilot with the scripted stand-in, and a participant's visit in a real browser in English and Arabic. GitHub runs them in the existing `checks` job.
+- **Never real data:** every key and database setting is removed or blanked first, also against a developer's `.env.local`, and each run has its own temporary database.
+- **Faults found are written down, not hidden.** Eleven tests describe how the app should work where it does not yet; each passes while its fault is there and is reported when it is fixed. No application code was changed here. The list is in the spec.
+- **The two check scripts** `scripts/check-network.ts` and `scripts/check-xlsx-posts.ts` are now tests and are removed. The network values are the same (NetworkX on the karate club); the other script only printed, so its results are now checked.
+- **Not covered:** the real Claude (needs a key with a spending limit and an owner for its budget), the shop and the 3D village in the browser, and how the hosted database behaves when two people save in the same instant.
+
+## 2026-12-25 · The agent's pilot with simulated participants (stage A2)
+
+Husain's choices: 20 simulated participants, and each pilot counts as one of a researcher's daily agent projects (default 3 a day on the site's key). Design and plan: `intent/2026-12-agent-pilot/`.
+
+- **Code finds the problems, Claude only answers.** The program plans the 20 people (language, how carefully they read, condition, who is screened out or declines), walks each one through the study with the same rules as the participant page (`src/lib/study/answers.ts`, now shared by both), and checks the logic of every condition. Claude writes the open answers, notes unclear wording and proposes the changes. Every number in the report is counted by code.
+- **The counts are coverage, not findings,** and the page says so: the program chose who leaves early. The minutes are an estimate from reading speed. Each person is given the path read least so far, so branches are tried in every language where 20 people can manage it; questions nobody read are listed in the report.
+- **Simulated answers are test sessions**, marked with the link parameter `simulated`, with no times, since none were measured. Quotas, balancing, counts and default exports leave them out as they do previews. A real link cannot set the marker. The owner of a study can delete only the simulated ones; "Delete all responses" with test sessions included also deletes real ones, as before.
+- **Nothing is changed without the researcher:** the agent makes only the ticked changes, through its existing tools, and the study goes back to review. Problems its tools cannot fix are listed "For you to do". Missing translations are among them, because whether the agent may translate a researcher's text is still open (2026-12-23).
+- **A project out of agent turns** refuses new requests, and a build that runs out goes back to review. Before, it stayed on "Building" for ever.
+- **A pilot can always be stopped**, and then nothing from it is saved and the report before it is shown again. It uses a copy of the draft, so an edit meanwhile does not mix two versions; the report says when the study has changed since.
+- **Not covered:** the 3D village is checked from its settings, not walked; studies with more than 100 conditions are refused; how pages look on a phone is only checked for the number of choices side by side.
+
+## 2026-12-23 · Fixes before the agent and the analysis tools go live
+
+Husain's choice: fix the ten problems found when reviewing `tools-complete`, in one pull request into it (`intent/2026-12-agent-tools-fixes/`). Still open, for Husain and Zainab: whether the agent and Claude labels need a confirmed email, a daily budget for the whole site, and whether the agent may translate text a researcher wrote in one language.
+
+- **A save never overwrites someone else's.** Every save and publish from the studio says which state of the study it is based on (`x-study-rev`) and which open page it comes from (`x-study-by`, new column `studies.saved_by`). If another researcher, another window or the agent has saved since, nothing is written and the page asks for a reload. This holds for every study, so two people editing a shared study now see this notice where the last save used to win. Pages opened before this is deployed send neither and still overwrite until reloaded.
+- **The agent works on the study as it is after its reply**, not before, and applies its tools again if someone saves meanwhile (3 tries).
+- **Run settings of a published study are the researcher's alone**, because they reach participants at once; the agent puts the change on the to-do list instead.
+- **`finish_build` also refuses a step shown to nobody.** A step limited to a removed level stays hidden rather than being shown to everyone. Text the agent writes is refused unless it is in every study language; before, only question texts were checked at the end.
+- **Labelling cap (changes the entry of 2026-12-22):** on the site's key a batch stays counted once Claude has answered, usable or not; only a failed call is given back. Up to 200 more texts per run cover retries. Texts without a usable label stay unlabelled and are counted on the page and in the draft.
+- **Permission to send texts to Claude** is for one text column of one sheet, and is asked for again when either changes.
+- **Blind check:** Claude's column is hidden in the preview until the check is complete.
+- **Community names** are cleared whenever the network is rebuilt, because community numbers then belong to other groups.
+- **Sentiment method note** (Husain's choice, after the ten): it names the models that answered and says whether Claude's labels were checked in full, in part, against a second label column, or not at all. It always said "checked on a sample" before. The Word draft and the note use the same test (`claudeCheckState`), and speak of two coders only when some texts have both labels. The check hides Claude's labels until it is finished; the answers can still be changed afterwards.
+- **Word drafts** name the models that answered, say what the weight of a tie is for each kind of network, name the hashtags left out for being too common, count only posts that really gave a tie, and describe Claude's labels next to a human coder's without calling it a blind check. Right-to-left paragraphs carry no alignment: Word reads `right` there as the left side.
+
 ## 2026-12-23 · AI-native development setup
 
 Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.

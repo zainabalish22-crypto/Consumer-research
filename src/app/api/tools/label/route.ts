@@ -4,7 +4,7 @@ import { fail, ok, readJson, researcher } from "@/lib/server/http";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const STATUS: Record<string, number> = { notFound: 404, used: 409, ownKey: 400, badKey: 400, notSetUp: 503, rateLimited: 503, declined: 422, failed: 502, limit: 429 };
+const STATUS: Record<string, number> = { notFound: 404, used: 409, ownKey: 400, badKey: 400, notSetUp: 503, rateLimited: 503, declined: 422, unusable: 502, failed: 502, limit: 429 };
 
 /** Sentiment labels from Claude: "start" a run, then send "batch"es of answers. */
 export async function POST(req: Request) {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     const texts = Array.isArray(body.texts) ? body.texts.map((t) => String(t ?? "")) : [];
     if (!body.run || !texts.length || texts.length > BATCH) return fail("bad", 400);
     const r = await labelBatch(user.id, body.run, texts, key);
-    return typeof r === "string" ? fail(r, STATUS[r]) : ok({ labels: r });
+    return typeof r === "string" ? fail(r, STATUS[r]) : ok(r);
   }
   return fail("bad", 400);
 }

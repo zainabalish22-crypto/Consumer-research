@@ -36,7 +36,9 @@ export function NetworkUpload() {
   const [over, setOver] = useState(false);
 
   useEffect(() => setData(getNetwork()), []);
-  const update = (d: NetworkDataset | null) => {
+  // Every change here gives another network, so names given to the old one's communities go.
+  const update = (next: NetworkDataset | null) => {
+    const d = next?.names ? { ...next, names: undefined } : next;
     setNetwork(d);
     setData(d);
   };

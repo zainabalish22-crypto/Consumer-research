@@ -8,4 +8,6 @@ Each case in `evals/cases/` is a research question with the checks a correct pla
 
 A case is JSON: `question`, `language`, and `expect` (steps that must exist, factors and levels, conditions, quotas, and rules such as "no invented references" and "every string in the study's language").
 
-The runner is part of `intent/2026-12-tests-and-ci`.
+**How to run:** `npm test` runs every case with the stand-in (`tests/server/evals.test.ts`). The stand-in builds the same small study whatever the question, so this checks that a question is planned, approved, built and finished, that the consent text is left for the researcher's approved wording, that every text exists in the study's languages and that nothing is published. It does not check a case's `expect`.
+
+Checking `expect` with the real API is not built yet: it needs a key with a spending limit and someone who owns its budget (`intent/2026-12-tests-and-ci`).
