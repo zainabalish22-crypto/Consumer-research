@@ -2,6 +2,16 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · Automatic tests on every pull request
+
+Husain's choice: build the tests of `intent/2026-12-tests-and-ci/` now. How to run them: `tests/README.md`.
+
+- **What is tested:** the rules that decide a study's outcome (assignment, skip logic, quotas, exports, agreement, network measures), the server's own routes as an owner, editor, viewer, stranger and visitor, the Research Agent and its pilot with the scripted stand-in, and a participant's visit in a real browser in English and Arabic. GitHub runs them in the existing `checks` job.
+- **Never real data:** every key and database setting is removed or blanked first, also against a developer's `.env.local`, and each run has its own temporary database.
+- **Faults found are written down, not hidden.** Eleven tests describe how the app should work where it does not yet; each passes while its fault is there and is reported when it is fixed. No application code was changed here. The list is in the spec.
+- **The two check scripts** `scripts/check-network.ts` and `scripts/check-xlsx-posts.ts` are now tests and are removed. The network values are the same (NetworkX on the karate club); the other script only printed, so its results are now checked.
+- **Not covered:** the real Claude (needs a key with a spending limit and an owner for its budget), the shop and the 3D village in the browser, and how the hosted database behaves when two people save in the same instant.
+
 ## 2026-12-25 · The agent's pilot with simulated participants (stage A2)
 
 Husain's choices: 20 simulated participants, and each pilot counts as one of a researcher's daily agent projects (default 3 a day on the site's key). Design and plan: `intent/2026-12-agent-pilot/`.
