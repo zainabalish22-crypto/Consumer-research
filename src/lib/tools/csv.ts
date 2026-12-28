@@ -119,11 +119,23 @@ export function parseCsv(text: string, delimiter: Delimiter = detectDelimiter(te
   return { header, rows, delimiter, badRows, emptyRows, headerProblems: { empty: header.filter((h) => !h).length, duplicates: [...duplicates] } };
 }
 
-/** CSV text for download: UTF-8 with a byte order mark so Excel shows Arabic correctly. */
-export function toCsv(rows: (string | number)[][]): string {
-  const cell = (v: string | number) => {
-    const s = String(v);
+/** Text that Excel and similar programs could take for a formula. */
+const FORMULA = /^[=+\-@\t\r][^]/;
+/**
+ * Except numbers and phone numbers in groups, and the many posts that open with a mention:
+ * "@noor thanks" runs nothing, unless it calls a function or reaches for another file or program.
+ */
+const HARMLESS = /^([+-]?[\d.,]+(e[+-]?\d+)?%?|[+-]?[\d ]+|@(?![^]*([(|[]|'!|!\w))[^]*)$/i;
+
+/**
+ * CSV text for download: UTF-8 with a byte order mark so Excel shows Arabic correctly. People's
+ * own words are in these files, so text that would run as a formula gets an apostrophe in front.
+ */
+export function toCsv(rows: unknown[][]): string {
+  const cell = (v: unknown) => {
+    const text = v === undefined || v === null ? "" : String(v);
+    const s = typeof v === "string" && FORMULA.test(text) && !HARMLESS.test(text) ? `'${text}` : text;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+  return "\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
