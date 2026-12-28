@@ -51,7 +51,7 @@ export async function published(who: Researcher, s: Study) {
 }
 export const share = (s: Study, who: Researcher, role: "viewer" | "editor") => sql`insert into study_members (study_id, user_id, role) values (${s.id}, ${who.id}, ${role})`;
 
-type StartBody = { lang?: string; params?: Record<string, string>; deviceKey?: string; test?: boolean; preview?: Record<string, string> };
+type StartBody = { id?: string; token?: string; lang?: string; params?: Record<string, string>; deviceKey?: string; test?: boolean; preview?: Record<string, string> };
 export const load = (id: string, who: Researcher | null = null, test = false) => call(who, run.GET, id, { query: test ? "?test=1" : "" });
 export const begin = (id: string, body: StartBody = {}, who: Researcher | null = null) => call(who, start.POST, id, { method: "POST", body: { deviceKey: randomUUID(), ...body } });
 export const put = (session: Session, token: string) => call(null, attempt.PUT, session.id, { method: "PUT", body: session, headers: { "x-session-token": token } });

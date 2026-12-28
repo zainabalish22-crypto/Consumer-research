@@ -88,6 +88,7 @@ export function Runner({ id }: { id: string }) {
             ended.current = false;
             sessionRef.current = mine;
             placeRef.current = saved.step;
+            if (saved.asked) attempts.write(id, test, { ...saved, asked: undefined });
             setSession(mine);
             setStep(saved.step);
           } else end(mine); // It ended without this browser hearing of it.
@@ -95,7 +96,8 @@ export function Runner({ id }: { id: string }) {
         }
         // Their place is kept unless the server says there is no such attempt.
         if (r.passing) return setStop("offline");
-        attempts.clear(id, test);
+        // One that was only asked for never arrived there, and is asked for again below.
+        if (!saved.asked) attempts.clear(id, test);
       }
       if (!s || loaded.body.state !== "open") return setStop(loaded.body.state === "closed" ? "closed" : "notPublished");
       const lang: Lang = s.languages.includes(locale) ? locale : s.languages[0];
@@ -109,18 +111,28 @@ export function Runner({ id }: { id: string }) {
         if (f && l) preview[f] = l;
       }
       delete p.cond;
-      const started = await runApi.start(id, lang, p, test, preview);
+      const started = await runApi.start(id, lang, attempts.ask(id, test, p), test, preview);
       if (!mounted) return;
       if (!started.ok) {
+        if (["repeat", "bad"].includes(started.error)) attempts.clear(id, test);
         const known: Stop[] = ["repeat", "closed", "notPublished", "signIn"];
         return setStop(known.includes(started.error as Stop) ? (started.error as Stop) : started.passing ? "offline" : "notFound");
       }
       const { session: mine, token } = started.body;
       tokenRef.current = token;
+      if (started.body.study) setStudy(started.body.study);
+      if (mine.status !== "active") {
+        end(mine);
+        return setStop(null);
+      }
       ended.current = false;
       sessionRef.current = mine;
-      placeRef.current = 0;
-      attempts.write(id, test, { sid: mine.id, token, step: 0, params: mine.params });
+      // The first step, unless another tab of this browser is further on in the same attempt.
+      const kept = attempts.read(id, test);
+      const place = kept?.sid === mine.id ? kept.step : 0;
+      placeRef.current = place;
+      setStep(place);
+      attempts.write(id, test, { sid: mine.id, token, step: place, params: mine.params });
       setSession(mine);
       setStop(null);
     })();

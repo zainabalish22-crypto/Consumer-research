@@ -57,8 +57,11 @@ export function deviceKey(studyId: string) {
   return v;
 }
 
-/** Where the participant is, with the link's parameters (a panel ID), which the server stores only after consent. */
-export type SavedAttempt = { sid: string; token: string; step: number; params?: Record<string, string> };
+/**
+ * Where the participant is, with the link's parameters (a panel ID), which the server stores only
+ * after consent. "asked": the server has not confirmed yet that the attempt has started.
+ */
+export type SavedAttempt = { sid: string; token: string; step: number; params?: Record<string, string>; asked?: true };
 const attemptKey = (studyId: string, test: boolean) => `asdaa-attempt-${studyId}${test ? "-test" : ""}`;
 
 export const attempts = {
@@ -71,16 +74,34 @@ export const attempts = {
   },
   write: (studyId: string, test: boolean, a: SavedAttempt) => store.set(attemptKey(studyId, test), JSON.stringify(a)),
   clear: (studyId: string, test: boolean) => store.remove(attemptKey(studyId, test)),
+  /**
+   * The attempt to ask the server for, kept before asking: if the reply is lost, the next visit
+   * asks for the same one again.
+   */
+  ask(studyId: string, test: boolean, params: Record<string, string>): SavedAttempt {
+    const kept = attempts.read(studyId, test);
+    if (kept && !kept.asked) return kept; // Another tab has just started it.
+    const a: SavedAttempt = {
+      sid: kept?.sid ?? crypto.randomUUID(),
+      token: kept?.token ?? crypto.randomUUID() + crypto.randomUUID(),
+      step: 0,
+      params: { ...kept?.params, ...params },
+      asked: true,
+    };
+    attempts.write(studyId, test, a);
+    return a;
+  },
 };
 
 export const runApi = {
   load: (id: string, test: boolean) => call<{ study: Study | null; state: RunState }>(`/api/run/${encodeURIComponent(id)}${test ? "?test=1" : ""}`),
 
   /** Starts an attempt. A preview may ask for a particular condition (factor id → level id). */
-  start: (id: string, lang: Lang, params: Record<string, string>, test: boolean, preview?: Record<string, string>) =>
-    call<{ session: Session; token: string }>(`/api/run/${encodeURIComponent(id)}/start`, {
+  start: (id: string, lang: Lang, asked: SavedAttempt, test: boolean, preview?: Record<string, string>) =>
+    call<{ session: Session; token: string; study?: Study }>(`/api/run/${encodeURIComponent(id)}/start`, {
       method: "POST",
-      body: JSON.stringify({ lang, params, test, deviceKey: deviceKey(id), preview: test ? preview : undefined }),
+      body: JSON.stringify({ id: asked.sid, token: asked.token, lang, params: asked.params, test, deviceKey: deviceKey(id), preview: test ? preview : undefined }),
+      signal: patience(),
     }),
 
   /** The attempt as stored, and the study in the version it started with (not for a preview). */

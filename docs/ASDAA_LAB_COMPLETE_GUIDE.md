@@ -334,7 +334,7 @@ For each store (v1 = the first store): `v1_approached` (0/1), `v1_entered` (0/1)
 4. **Consent:** declining ends the study (and returns panel participants through the declined link).
 5. **Screening / quota:** a screening answer or full quota ends the study politely (screened-out link).
 6. **Condition:** assigned on the server at the start; the participant never sees which.
-7. **Closing the page** and opening the link again in the same browser continues where they stopped, in the version they started. Each step is stored before the next one is shown.
+7. **Closing the page** and opening the link again in the same browser continues where they stopped, in the version they started; this also holds when the connection dropped just as they opened the study. Each step is stored before the next one is shown.
 8. **End page:** thank-you text and completion code; panel participants are sent back automatically after a few seconds (or with a button).
 9. **Messages a participant may see:** not available, not open yet, closed, already taken part, study full, connection problem, last step not saved yet (the page keeps trying), last step could not be saved (open the link again to repeat it).
 

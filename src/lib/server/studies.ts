@@ -197,9 +197,9 @@ const panelCode = (studyId: string, panelId: string) => sha(`${studyId}:${panelI
 
 /**
  * Whether this device or panel ID has already taken part, under the study's repeat rule.
- * Test sessions never count.
+ * Test sessions never count, nor does the attempt being started (its ID can't be used twice).
  */
-export async function alreadyTookPart(study: Study, deviceKey: string | null, panelId: string | null) {
+export async function alreadyTookPart(study: Study, deviceKey: string | null, panelId: string | null, startingId: string) {
   const rule = study.settings?.repeat ?? DEFAULT_SETTINGS.repeat;
   if (rule === "allow") return false;
   const byDevice = (rule === "device" || rule === "both") && !!deviceKey;
@@ -207,18 +207,32 @@ export async function alreadyTookPart(study: Study, deviceKey: string | null, pa
   if (!byDevice && !byPanel) return false;
   // Older attempts hold the panel ID itself, not its code.
   const code = panelId && panelCode(study.id, panelId);
-  const rows = await sql`select 1 from sessions_run where study_id = ${study.id} and not test
+  const rows = await sql`select 1 from sessions_run where study_id = ${study.id} and not test and id <> ${startingId}
     and ((${byDevice} and device_key = ${deviceKey}) or (${byPanel} and panel_id in (${code}, ${panelId}))) limit 1`;
   return rows.length > 0;
 }
 
-export async function createSession(session: Omit<Session, "id">, deviceKey: string | null, panelId: string | null) {
-  const id = randomUUID();
-  const token = randomBytes(24).toString("base64url");
+/** An attempt's ID and private token. */
+export type AttemptKeys = { id: string; token: string };
+
+/**
+ * The keys a participant's page chose, so that it can ask again when the reply to its first
+ * request is lost. Pages that send none (or something else) get new ones.
+ */
+export function attemptKeys(id: unknown, token: unknown): AttemptKeys {
+  const given = typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) && typeof token === "string" && /^[\w-]{32,100}$/.test(token);
+  return given ? { id, token } : { id: randomUUID(), token: randomBytes(24).toString("base64url") };
+}
+
+/** Creates the attempt, or returns it when the same page has just created it. Null when the ID is somebody else's. */
+export async function createSession(session: Omit<Session, "id">, deviceKey: string | null, panelId: string | null, { id, token }: AttemptKeys): Promise<Session | null> {
   const full: Session = { ...session, id };
-  await sql`insert into sessions_run (id, study_id, version, test, status, device_key, panel_id, token_hash, data)
-    values (${id}, ${session.studyId}, ${session.version}, ${session.test}, ${session.status}, ${deviceKey}, ${panelId && panelCode(session.studyId, panelId)}, ${sha(token)}, ${json(full)}::jsonb)`;
-  return { session: full, token };
+  const made = await sql`insert into sessions_run (id, study_id, version, test, status, device_key, panel_id, token_hash, data)
+    values (${id}, ${session.studyId}, ${session.version}, ${session.test}, ${session.status}, ${deviceKey}, ${panelId && panelCode(session.studyId, panelId)}, ${sha(token)}, ${json(full)}::jsonb)
+    on conflict (id) do nothing returning id`;
+  if (made.length) return full;
+  const before = await sessionByToken(id, token);
+  return before?.studyId === session.studyId && before.test === session.test ? before : null;
 }
 
 /**

@@ -170,6 +170,88 @@ test("a step the server refuses says so, and can be repeated from the link", asy
   await expect(page.getByText("CODE-42")).toBeVisible();
 });
 
+const START = "**/api/run/*/start";
+/** Opens a study whose reply to the very first request never arrives. */
+async function lostStart(page: Page, url: string, arrives = true) {
+  await page.route(START, async (route) => {
+    if (arrives) await route.fetch();
+    return route.abort();
+  });
+  await page.goto(url);
+  await expect(page.getByText(en.run.stop.offline)).toBeVisible();
+  await page.unroute(START);
+}
+
+for (const arrives of [true, false])
+  test(`a study whose first ${arrives ? "reply" : "request"} is lost can be opened again, and taken once`, async ({ page, owner }) => {
+    const s = make({ panelParam: "pid", returns: { completed: "https://panel.example/ok?id={pid}" } });
+    await owner.publish(s);
+    await lostStart(page, `/en/s/${s.id}?pid=PANEL-9`, arrives);
+    expect(await owner.responses(s)).toHaveLength(arrives ? 1 : 0);
+    // Opened again without the panel's part of the link.
+    await halfWay(page, s.id, "?source=email");
+    await finish(page);
+    await expect(page.getByText("CODE-42")).toBeVisible();
+    await expect(page.getByRole("link")).toHaveAttribute("href", "https://panel.example/ok?id=PANEL-9");
+    expect((await owner.responses(s)).map((x) => [x.status, x.answers.second, x.params])).toEqual([["completed", "3", arrives ? { pid: "PANEL-9" } : { pid: "PANEL-9", source: "email" }]]);
+    await page.goto(`/en/s/${s.id}`);
+    await expect(page.getByText(en.run.stop.repeat)).toBeVisible();
+  });
+
+test("a second tab opened during a slow start joins the same attempt and keeps its place", async ({ page, context, owner }) => {
+  const s = make();
+  await owner.publish(s);
+  // The second tab's request is sent, and answered only after the first tab has moved on.
+  const second = await context.newPage();
+  let answer = () => {};
+  const later = new Promise<void>((done) => (answer = done));
+  const asked = new Promise<void>((done) => {
+    void second.route(START, async (route) => {
+      done();
+      await later;
+      return route.continue();
+    });
+  });
+  await second.goto(`/en/s/${s.id}`);
+  await asked;
+  await halfWay(page, s.id);
+  answer();
+  await expect(heading(second, "Section b")).toBeVisible();
+  await page.reload();
+  await expect(heading(page, "Section b")).toBeVisible();
+  await finish(second);
+  await expect(second.getByText("CODE-42")).toBeVisible();
+  expect((await owner.responses(s)).map((x) => [x.status, x.answers.first, x.answers.second])).toEqual([["completed", "2", "3"]]);
+});
+
+test("a page works with a server that still chooses the attempt's ID itself", async ({ page, owner }) => {
+  const s = make();
+  await owner.publish(s);
+  let asked = "";
+  await page.route(START, (route) => {
+    const { id, token, ...old } = route.request().postDataJSON();
+    asked = id + token;
+    return route.continue({ postData: JSON.stringify(old) });
+  });
+  await halfWay(page, s.id);
+  await page.reload();
+  await finish(page);
+  await expect(page.getByText("CODE-42")).toBeVisible();
+  const all = await owner.responses(s);
+  expect(all.map((x) => x.status)).toEqual(["completed"]);
+  expect(asked).not.toContain(all[0].id);
+});
+
+test("a study closed after a lost first reply can still be finished by that participant", async ({ page, owner }) => {
+  const s = make();
+  await owner.publish(s);
+  await lostStart(page, `/en/s/${s.id}`);
+  await owner.publish({ ...s, settings: { ...s.settings!, closed: true } });
+  await halfWay(page, s.id);
+  await finish(page);
+  await expect(page.getByText("CODE-42")).toBeVisible();
+});
+
 test("a kept place past the last step shows the last step, not the code", async ({ page, owner }) => {
   const s = make();
   await owner.publish(s);
@@ -188,10 +270,15 @@ test("a visit stops when the researcher has deleted the response", async ({ page
   const s = make();
   await owner.publish(s);
   await halfWay(page, s.id);
+  const deleted = (await owner.responses(s))[0].id;
   await owner.deleteResponses(s);
   await finish(page);
   await expect(page.getByText(en.run.stop.notFound)).toBeVisible();
   await expect(page.getByText("CODE-42")).toHaveCount(0);
+  // A new visit is a new response from the beginning, never the deleted one's ID.
+  await page.reload();
+  await expect(heading(page, "Hello")).toBeVisible();
+  expect((await owner.responses(s)).map((x) => [x.id === deleted, x.answers])).toEqual([[false, {}]]);
 });
 
 test("pressing Continue twice counts once", async ({ page, owner }) => {

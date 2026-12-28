@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +10,7 @@ import * as one from "@/app/api/studies/[id]/route";
 import * as list from "@/app/api/studies/route";
 import * as attempt from "@/app/api/run/session/[id]/route";
 import { sql } from "@/lib/db";
+import { alreadyTookPart } from "@/lib/server/studies";
 import type { Session, Study } from "@/lib/study/types";
 import { count, design, factor, q, section, study } from "../helpers/study";
 import { begin, call, load, openStudy, published, publishStudy, put, researcher, resume, saveStudy, share, stored, takePart, type Researcher } from "../helpers/site";
@@ -237,6 +239,105 @@ describe("a participant's attempt", () => {
     for (const w of [null, stranger]) expect((await begin(s.id, { test: true }, w)).status).toBeGreaterThanOrEqual(400);
     const { body } = await begin(s.id, { test: true, preview: { D: "Dai" } }, owner);
     expect(body.session).toMatchObject({ test: true, assignment: { between: { D: "Dai" } } });
+  });
+});
+
+describe("starting again when the first reply was lost", () => {
+  const strict = (more: Partial<Study> = {}) => simple({ settings: { repeat: "both", panelParam: "pid", returns: {} }, design: design([D]), ...more });
+  /** What the participant's page keeps before it asks, and sends again. */
+  const visit = () => ({ id: randomUUID(), token: randomUUID() + randomUUID(), deviceKey: randomUUID(), params: { pid: `P-${randomUUID()}` } });
+  const rows = async (s: Study) => (await sql<{ n: number }>`select count(*)::int as n from sessions_run where study_id = ${s.id}`)[0].n;
+
+  it("gives the same attempt, with the same condition, however often it is asked", async () => {
+    const s = await published(owner, strict());
+    const me = visit();
+    const [first, again] = [await begin(s.id, me), await begin(s.id, me)];
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(first.body.session.id).toBe(me.id);
+    expect(again.body.session).toEqual(first.body.session);
+    expect(again.body.token).toBe(me.token);
+    expect(await rows(s)).toBe(1);
+    expect((await put({ ...again.body.session, answers: { gender: "1" }, status: "completed" }, me.token)).status).toBe(200);
+  });
+
+  it("also when both requests arrive in the same moment", async () => {
+    const s = await published(owner, strict());
+    for (let i = 0; i < 5; i++) {
+      const me = visit();
+      const all = await Promise.all([begin(s.id, me), begin(s.id, me), begin(s.id, me)]);
+      expect(all.map((r) => r.status)).toEqual([200, 200, 200]);
+      const mine = await sql<{ data: Session }>`select data from sessions_run where id = ${me.id}`;
+      expect(all.map((r) => r.body.session.assignment)).toEqual(Array(3).fill(mine[0].data.assignment));
+    }
+    expect(await rows(s)).toBe(5);
+    // Had the other request been stored just before the repeat rule is checked, it would not count against this one.
+    const me = visit();
+    await begin(s.id, me);
+    const asks = (id: string) => alreadyTookPart(s, me.deviceKey, me.params.pid, id);
+    expect([await asks(me.id), await asks(randomUUID())]).toEqual([false, true]);
+  });
+
+  it("also when the study was closed or published again in between", async () => {
+    const s = await published(owner, strict({ name: "First" }));
+    const me = visit();
+    await begin(s.id, me);
+    await published(owner, { ...s, name: "Second", settings: { ...s.settings!, closed: true } });
+    expect((await begin(s.id, visit())).body.error).toBe("closed");
+    const again = await begin(s.id, me);
+    expect([again.body.session.id, again.body.session.version, again.body.study.name]).toEqual([me.id, 1, "First"]);
+  });
+
+  it("is no way to take part twice", async () => {
+    const s = await published(owner, strict());
+    const me = visit();
+    const first = await begin(s.id, me);
+    await put({ ...first.body.session, answers: { consent_version: "3", gender: "1" }, status: "completed" }, me.token);
+    const again = await begin(s.id, me);
+    expect(again.body.session).toMatchObject({ status: "completed", answers: { gender: "1" } });
+    expect((await put({ ...again.body.session, answers: { gender: "2" }, status: "active" }, me.token)).body.error).toBe("finished");
+    expect((await begin(s.id, { ...me, token: visit().token })).status).toBe(400);
+    // With new keys, the device and the panel ID are still known.
+    expect((await begin(s.id, { ...visit(), deviceKey: me.deviceKey })).body.error).toBe("repeat");
+    expect((await begin(s.id, { ...visit(), params: me.params })).body.error).toBe("repeat");
+    expect(await rows(s)).toBe(1);
+  });
+
+  it("gives nobody another person's attempt, in this study or another", async () => {
+    const [s, other] = [await published(owner, strict()), await published(owner, strict())];
+    const me = visit();
+    await begin(s.id, me);
+    const before = await stored(me.id);
+    for (const [study, body] of [[s, { ...visit(), id: me.id }], [other, { ...visit(), id: me.id }], [other, me]] as const) {
+      const r = await begin(study.id, body);
+      expect([r.status, r.body.session]).toEqual([400, undefined]);
+    }
+    expect(await stored(me.id)).toEqual(before);
+    expect([await rows(s), await rows(other)]).toEqual([1, 0]);
+    // The same keys for two studies at once: one gets them, the other is refused.
+    const both = visit();
+    expect((await Promise.all([begin(s.id, both), begin(other.id, both)])).map((r) => r.status).sort()).toEqual([200, 400]);
+  });
+
+  it("an id or token that is not one is replaced, as for pages that send none", async () => {
+    const s = await published(owner, simple());
+    for (const keys of [{}, { id: "%", token: randomUUID() }, { id: `${randomUUID()}:x`, token: randomUUID() }, { id: randomUUID(), token: "short" }, { id: randomUUID() }, { id: 5, token: {} } as never]) {
+      const r = await begin(s.id, keys);
+      expect(r.status).toBe(200);
+      expect(r.body.session.id).toMatch(/^[0-9a-f-]{36}$/);
+      expect([r.body.session.id, r.body.token]).not.toContain((keys as { id?: string }).id);
+      expect((await resume(r.body.session.id, r.body.token)).status).toBe(200);
+    }
+  });
+
+  it("keeps the panel ID out of the database until they agree, and gives it back to their page", async () => {
+    const s = await published(owner, strict());
+    const me = visit();
+    await begin(s.id, me);
+    const again = await begin(s.id, me);
+    expect(again.body.session.params).toEqual(me.params);
+    expect(JSON.stringify(await sql`select * from sessions_run where id = ${me.id}`)).not.toContain(me.params.pid);
+    await put({ ...again.body.session, answers: { consent_version: "3" } }, me.token);
+    expect((await stored(me.id)).data.params).toEqual(me.params);
   });
 });
 
