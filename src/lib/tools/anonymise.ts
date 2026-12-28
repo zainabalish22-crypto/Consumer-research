@@ -50,9 +50,12 @@ export function anonymiseTable(header: string[], rows: string[][], accountCols: 
         counts.emails++;
         return "[email]";
       });
-      s = s.replace(MENTION, (_m, pre: string, name: string) => {
+      s = s.replace(MENTION, (m, pre: string, name: string) => {
+        // A full stop after the name ends the sentence, not the name.
+        const bare = name.replace(/\.+$/, "");
+        if (!bare) return m;
         counts.mentions++;
-        return `${pre}@${code(name.replace(/\.+$/, ""))}`;
+        return `${pre}@${code(bare)}${name.slice(bare.length)}`;
       });
       s = s.replace(PHONE, (m) => {
         // Dates such as 2026-12-22 are not phone numbers.

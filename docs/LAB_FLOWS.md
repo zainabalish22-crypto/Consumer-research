@@ -21,7 +21,7 @@ Noor, a master's student, studies whether an "AI-generated" label on an ad chang
 
 ## Participant journey
 
-Anonymous link, no account; the link can carry a panel ID. Welcome → consent (decline → "declined" return link) → screening (fail or full quota → "screened out" return link) → assigned condition → steps → end page with completion code → "completed" return link. Closing the page and reopening the link in the same browser continues where they stopped. Any device.
+Anonymous link, no account; the link can carry a panel ID. Welcome → consent (decline → "declined" return link) → screening (fail or full quota → "screened out" return link) → assigned condition → steps → end page with completion code → "completed" return link. Each step is stored before the next one is shown. Closing the page and reopening the link in the same browser continues where they stopped, in the version they started. The panel ID is stored once they agree to take part. Any device.
 
 ## Shopping village step
 

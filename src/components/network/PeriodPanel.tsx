@@ -63,6 +63,7 @@ export function PeriodPanel({ data, onApply }: { data: NetworkDataset; onApply: 
         {t("rows", { n: count, total: data.rows.length })}
         {unread > 0 && ` ${t("unread", { n: unread })}`}
       </p>
+      {Object.values(data.names ?? {}).some((n) => n.trim()) && <p className="text-sm text-dim">{t("names")}</p>}
       <div className="flex flex-wrap gap-3">
         <button
           type="button"

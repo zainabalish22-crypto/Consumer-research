@@ -28,5 +28,20 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npm run typecheck
+      - name: Rules, statistics and server tests
+        run: npm test
       - name: Production build
         run: npm run build
+      - name: Install the test browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Participant tests in the browser
+        run: npm run test:browser
+      # What the page showed when a test failed. It holds test data only.
+      - name: Keep the report of a failed browser test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

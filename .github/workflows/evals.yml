@@ -1,0 +1,37 @@
+# The Research Agent's reference studies with the real Claude. Each run costs money, so it is only
+# started by hand, and the environment "evals" holds the key and asks its owner first.
+# Set up as evals/README.md says before the first run.
+name: Evals with the real Claude
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+
+jobs:
+  evals:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: evals
+    # A case stops and reports after 40 minutes at the latest (evals/run.ts). Raise this with more cases.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      # Only this step sees the key.
+      - name: Build the reference studies
+        env:
+          EVALS_ANTHROPIC_API_KEY: ${{ secrets.EVALS_ANTHROPIC_API_KEY }}
+        run: npm run evals
+      - name: Show the report
+        if: always()
+        run: if ls evals/results/*.md >/dev/null 2>&1; then cat evals/results/*.md >> "$GITHUB_STEP_SUMMARY"; fi
