@@ -1,6 +1,7 @@
 "use client";
 
 import type { AgentStep, BuildResult, ProjectStatus } from "@/lib/server/agent";
+import type { Pilot } from "./pilot";
 import type { Plan } from "./plan";
 
 export type { AgentStep, BuildResult, ProjectStatus };
@@ -11,6 +12,8 @@ export type Project = {
   status: ProjectStatus;
   plan: Plan | null;
   result: BuildResult | null;
+  pilot: Pilot | null;
+  pilotOld: boolean;
   steps: AgentStep[];
   studyId: string | null;
   pending: string | null;
@@ -54,7 +57,10 @@ export const agentApi = {
   change: (id: string, text: string) => act(id, { action: "change", text }),
   approvePlan: (id: string, locale: string) => act(id, { action: "approvePlan", locale }),
   accept: (id: string) => act(id, { action: "accept" }),
+  pilot: (id: string) => act(id, { action: "pilot" }),
+  stopPilot: (id: string) => act(id, { action: "stopPilot" }),
+  fixes: (id: string, ids: string[], locale: string) => act(id, { action: "fixes", ids, locale }),
 };
 
 /** Whether the agent has work to do (the page keeps asking it to go on). */
-export const working = (s: ProjectStatus) => s === "drafting" || s === "building";
+export const working = (s: ProjectStatus) => s === "drafting" || s === "building" || s === "piloting";

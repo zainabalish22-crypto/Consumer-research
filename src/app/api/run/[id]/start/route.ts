@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/auth";
 import { alreadyTookPart, assignmentFor, createSession, draftForOwner, publishedStudy } from "@/lib/server/studies";
 import { fail, ok, readJson } from "@/lib/server/http";
-import { DEFAULT_SETTINGS, type Lang, type Study } from "@/lib/study/types";
+import { DEFAULT_SETTINGS, SIMULATED, type Lang, type Study } from "@/lib/study/types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Link parameters are kept as given (shortened), e.g. a panel's participant ID.
   const linkParams: Record<string, string> = {};
-  for (const [k, v] of Object.entries(body.params ?? {}).slice(0, 20)) if (k !== "test") linkParams[k.slice(0, 60)] = String(v).slice(0, 200);
+  for (const [k, v] of Object.entries(body.params ?? {}).slice(0, 20)) if (k !== "test" && k !== SIMULATED) linkParams[k.slice(0, 60)] = String(v).slice(0, 200);
   const panelParam = study.settings?.panelParam || DEFAULT_SETTINGS.panelParam;
   const panelId = linkParams[panelParam] || null;
   const deviceKey = typeof body.deviceKey === "string" ? body.deviceKey.slice(0, 80) : null;
