@@ -3,28 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 import type { Answer, Block, Lang, Option, Question } from "@/lib/study/types";
+import { EXTRA_VALUE, failedChecks, isEmpty, screensOut, shuffledOptions, visible } from "@/lib/study/answers";
 import { useMediaUrl } from "@/lib/study/useMedia";
-import { shuffle, tx } from "@/lib/study/util";
+import { tx } from "@/lib/study/util";
 import { MediaView } from "./Media";
 import { Card, PrimaryButton } from "./parts";
 
 type QBlock = Extract<Block, { type: "questions" }>;
-const EXTRA_VALUE = { none: "none", not_sure: "not_sure", prefer_not: "prefer_not" } as const;
-
-const isEmpty = (q: Question, a: Answer | undefined) => {
-  if (a === undefined || a === "") return true;
-  if (Array.isArray(a)) return q.type === "multiple" ? a.length === 0 : false;
-  if (typeof a === "object") return (q.rows ?? []).some((r) => !(a as Record<string, string>)[r.id]);
-  return false;
-};
-
-/** Skip logic: is this question shown, given the answers so far? */
-function visible(q: Question, answers: Record<string, Answer>) {
-  if (!q.showIf) return true;
-  const a = answers[q.showIf.variable];
-  const hit = Array.isArray(a) ? a.includes(q.showIf.value) : a !== undefined && String(a) === q.showIf.value;
-  return q.showIf.op === "is" ? hit : !hit;
-}
 
 /**
  * One page of the form, laid out like Google Forms: a title card with the accent bar, then a
@@ -45,7 +30,7 @@ export function QuestionsPage({ block, lang, seed, prior, header, last, onNext, 
     const filled: Record<string, Answer> = {};
     for (const q of asked) {
       if (answers[q.variable] !== undefined) filled[q.variable] = answers[q.variable];
-      else if (q.type === "ranking") filled[q.variable] = shuffleFor(q, seed).map((o) => o.value);
+      else if (q.type === "ranking") filled[q.variable] = shuffledOptions(q, seed).map((o) => o.value);
     }
     const stillMissing = asked.filter((q) => q.required && isEmpty(q, filled[q.variable]));
     if (stillMissing.length) {
@@ -55,9 +40,8 @@ export function QuestionsPage({ block, lang, seed, prior, header, last, onNext, 
       el?.focus({ preventScroll: true });
       return;
     }
-    if (asked.some((q) => q.endIf?.includes(String(filled[q.variable] ?? "")))) return onScreenOut(filled);
-    const flags = asked.filter((q) => q.attention && String(filled[q.variable] ?? "") !== q.attention).map((q) => q.variable);
-    onNext(filled, flags);
+    if (screensOut(asked, filled)) return onScreenOut(filled);
+    onNext(filled, failedChecks(asked, filled));
   }
 
   return (
@@ -101,16 +85,11 @@ export function QuestionsPage({ block, lang, seed, prior, header, last, onNext, 
   );
 }
 
-function shuffleFor(q: Question, seed: string) {
-  const opts = q.options ?? [];
-  return q.randomize ? shuffle(opts, `${seed}-${q.id}`) : opts;
-}
-
 function QuestionCard({ q, lang, seed, value, onChange, error }: { q: Question; lang: Lang; seed: string; value: Answer | undefined; onChange: (v: Answer) => void; error: boolean }) {
   const t = useTranslations("run");
   const st = useTranslations("studio.extras");
   const titleId = useId();
-  const options = useMemo(() => shuffleFor(q, seed), [q, seed]);
+  const options = useMemo(() => shuffledOptions(q, seed), [q, seed]);
   const extra: Option | null = q.extra ? { id: "extra", value: EXTRA_VALUE[q.extra], label: { en: st(q.extra), ar: st(q.extra) } } : null;
   const label = (o: Option) => (o.id === "extra" ? st(q.extra!) : tx(o.label, lang));
   const choiceCls = (on: boolean) => `flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] px-4 py-3 text-start ${on ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_8%,white)]" : "border-[#E3E0D8] hover:border-[#C9C5BB]"}`;

@@ -5,13 +5,10 @@ import { useMemo, useRef, useState } from "react";
 import { ownKey } from "@/lib/agent/client";
 import { agreement } from "@/lib/sentiment/agreement";
 import { readLabel, type Sentiment } from "@/lib/sentiment/normalize";
-import type { SentimentDataset } from "@/lib/sentiment/session";
+import { CHECK_COL, checkProgress, CLAUDE_COL, getDataset, type SentimentDataset } from "@/lib/sentiment/session";
 import { shuffle } from "@/lib/study/util";
 import { AgreementPanel } from "./SentimentReview";
 
-/** Columns the tool adds: Claude's label and the researcher's blind check. */
-export const CLAUDE_COL = "claude_label";
-export const CHECK_COL = "your_label";
 const BATCH = 40;
 const PARALLEL = 3;
 const SIZES = [25, 50, 100, 200];
@@ -47,6 +44,9 @@ function withColumn(d: SentimentDataset, name: string, values: (i: number, old: 
  * Sentiment labels suggested by Claude, then checked by the researcher. Claude is Coder 1 (the
  * label column); the researcher labels a random sample without seeing Claude's labels and is
  * Coder 2, so the usual agreement figures and the disagreement review apply.
+ *
+ * The permission is for one text column of one table: give the component a new key when either
+ * changes, so it is asked for again.
  */
 export function ClaudeLabels({ data, update }: { data: SentimentDataset; update: (d: SentimentDataset) => void }) {
   const t = useTranslations("tools.claude");
@@ -56,7 +56,7 @@ export function ClaudeLabels({ data, update }: { data: SentimentDataset; update:
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState(50);
   // A run and its labels so far: after a failure, trying again continues the same run.
-  const partial = useRef<{ run: string; allowed: number; labels: Map<number, Sentiment> } | null>(null);
+  const partial = useRef<{ run: string; allowed: number; labels: Map<number, Sentiment>; none: Set<number>; models: Set<string> } | null>(null);
 
   const iText = data.header.indexOf(data.mapping.text ?? "");
   const todo = useMemo(() => data.rows.map((r, i) => (iText >= 0 && r[iText]?.trim() ? i : -1)).filter((i) => i >= 0), [data.rows, iText]);
@@ -65,42 +65,70 @@ export function ClaudeLabels({ data, update }: { data: SentimentDataset; update:
 
   async function run() {
     setError(null);
+    // The table as it is now (it may be anonymised during the run), or null once it is not the
+    // table and text column the permission was given for: then nothing more is sent.
+    const current = () => {
+      const d = getDataset();
+      return d && d.id === data.id && d.mapping.text === data.mapping.text ? d : null;
+    };
     try {
       if (!partial.current) {
         const r = await post<{ run: string; allowed: number }>({ action: "start", rows: todo.length });
-        partial.current = { ...r, labels: new Map() };
+        partial.current = { ...r, labels: new Map(), none: new Set(), models: new Set() };
       }
-      const { run, allowed, labels: result } = partial.current;
+      const { run, allowed, labels: result, none, models } = partial.current;
       const all = todo.slice(0, allowed);
-      const rows = all.filter((i) => !result.has(i));
+      const rows = all.filter((i) => !result.has(i) && !none.has(i));
       setProgress({ done: all.length - rows.length, total: all.length });
       const batches: number[][] = [];
       for (let i = 0; i < rows.length; i += BATCH) batches.push(rows.slice(i, i + BATCH));
       let next = 0;
+      let used = false;
+      let failure: unknown = null;
       const worker = async () => {
-        while (next < batches.length) {
+        while (next < batches.length && !used && !failure) {
           const b = batches[next++];
+          let answered = false;
           for (let attempt = 0; ; attempt++) {
+            const now = current();
+            if (!now) return;
             try {
-              const { labels } = await post<{ labels: Sentiment[] }>({ action: "batch", run, texts: b.map((i) => data.rows[i][iText]) });
+              const { labels, model } = await post<{ labels: Sentiment[]; model: string }>({ action: "batch", run, texts: b.map((i) => now.rows[i][iText]) });
               b.forEach((row, k) => result.set(row, labels[k]));
+              models.add(model);
               setProgress((p) => p && { ...p, done: p.done + b.length });
               break;
             } catch (e) {
               const code = e instanceof LabelError ? e.message : "failed";
+              if (code === "unusable" && !answered) {
+                answered = true;
+                continue;
+              }
+              // Retries have used up the run's allowance: what is labelled is kept, and the texts
+              // Claude never got count as over the limit.
+              if (code === "used") used = true;
+              // Claude gave these texts no usable label. They stay without one, and the rest go on.
+              if (code === "declined" || code === "unusable" || (code === "used" && answered)) b.forEach((row) => none.add(row));
+              if (code === "declined" || code === "unusable" || code === "used") break;
               if ((code === "rateLimited" || code === "failed") && attempt < 3) {
                 await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
                 continue;
               }
-              throw e;
+              // The other workers finish their batch and stop, so "try again" sends nothing twice.
+              failure ??= e;
+              return;
             }
           }
         }
       };
       await Promise.all(Array.from({ length: PARALLEL }, worker));
-      const t2 = withColumn(data, CLAUDE_COL, (i) => result.get(i) ?? "");
+      if (failure) throw failure;
+      const now = current();
+      if (!now) return;
       partial.current = null;
-      update({ ...data, ...t2, mapping: { ...data.mapping, label: CLAUDE_COL }, resolved: [], auto: { model: "claude-opus-5-5", labelled: result.size, skipped: todo.length - result.size, at: new Date().toISOString() } });
+      if (!result.size) return setError(used ? "used" : "declined");
+      const t2 = withColumn(now, CLAUDE_COL, (i) => result.get(i) ?? "");
+      update({ ...now, ...t2, mapping: { ...now.mapping, label: CLAUDE_COL }, resolved: [], auto: { models: [...models].sort(), labelled: result.size, skipped: todo.length - result.size - none.size, unlabelled: none.size, at: new Date().toISOString() } });
     } catch (e) {
       setError(e instanceof LabelError ? e.message : "failed");
     } finally {
@@ -123,7 +151,7 @@ export function ClaudeLabels({ data, update }: { data: SentimentDataset; update:
 
   const iCheck = data.header.indexOf(CHECK_COL);
   const iClaude = data.header.indexOf(CLAUDE_COL);
-  const checkedCount = sample && iCheck >= 0 ? sample.filter((i) => data.rows[i][iCheck]).length : 0;
+  const checkedCount = checkProgress(data)?.done ?? 0;
   const ag = useMemo(() => {
     if (!sample || iCheck < 0 || iClaude < 0) return null;
     return agreement(sample.map((i) => ({ index: i, a: readLabel(data.rows[i][iClaude])?.sentiment ?? null, b: readLabel(data.rows[i][iCheck])?.sentiment ?? null })));
@@ -143,7 +171,7 @@ export function ClaudeLabels({ data, update }: { data: SentimentDataset; update:
         </div>
         {labelled > 0 ? (
           <p role="status" className="text-sm text-mist">
-            {t("done", { n: labelled })} {data.auto?.skipped ? t("skipped", { n: data.auto.skipped }) : ""}
+            {t("done", { n: labelled })} {data.auto?.skipped ? t("skipped", { n: data.auto.skipped }) : ""} {data.auto?.unlabelled ? t("unlabelled", { n: data.auto.unlabelled }) : ""}
           </p>
         ) : (
           <>

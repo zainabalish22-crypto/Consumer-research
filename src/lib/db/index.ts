@@ -71,6 +71,9 @@ async function migrate(run: Runner) {
     `create index if not exists studies_owner on studies(owner_id, updated_at desc)`,
     // When the study's content (not its run settings) last changed, to show unpublished changes.
     `alter table studies add column if not exists content_updated_at timestamptz not null default now()`,
+    // The open editor (a random id per opened page) that saved last, so its own saves never count
+    // as someone else's change.
+    `alter table studies add column if not exists saved_by text`,
     `create table if not exists study_versions (
       study_id text not null references studies(id) on delete cascade,
       version int not null,
@@ -189,6 +192,9 @@ async function migrate(run: Runner) {
       updated_at timestamptz not null default now()
     )`,
     `create index if not exists agent_projects_owner on agent_projects(owner_id, updated_at)`,
+    // The latest pilot with simulated participants, and, only while it runs, the copy of the draft it uses.
+    `alter table agent_projects add column if not exists pilot jsonb`,
+    `alter table agent_projects add column if not exists pilot_work jsonb`,
     // Sentiment labelling runs with Claude: how many answers each run may label, and has labelled.
     `create table if not exists label_runs (
       id text primary key,

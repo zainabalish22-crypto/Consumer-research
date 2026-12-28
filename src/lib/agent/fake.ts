@@ -77,17 +77,54 @@ function idsFrom(messages: Anthropic.Beta.BetaMessageParam[]) {
   return ids;
 }
 
+/** The scripted pilot: everyone picks the first answer, and one question is noted as unclear. */
+function pilotReply(schema: { properties?: Record<string, unknown> }, text: string): unknown {
+  if (schema.properties?.people) {
+    let shown = "";
+    return {
+      people: text.split(/^## Person /m).slice(1).map((part) => {
+        // A person who sees what an earlier one saw is given without the questions.
+        if (!part.includes("Sees exactly the same study")) shown = part;
+        const asks = [...shown.matchAll(/^\s*- \[([^\]]+)\](.*)$/gm)].filter((m) => !m[2].includes("already answered"));
+        return {
+          n: parseInt(part, 10),
+          answers: asks.map(([, q, rest]) => ({ q, a: q === "attn_1" ? "2" : (rest.match(/[{:] ?(\d+) = /)?.[1] ?? rest.match(/from (\d+)/)?.[1] ?? "ok") })),
+          notes: asks.some(([, q]) => q === "manip_ai") && parseInt(part, 10) % 3 === 0 ? [{ q: "manip_ai", problem: "I don't know what counts as made with AI." }] : [],
+        };
+      }),
+    };
+  }
+  const noted = [...text.matchAll(/^Person (\d+) .* on manip_ai:/gm)].map((m) => Number(m[1]));
+  return {
+    summary: "The study can be taken from start to end. Fix the missing condition and the wording below before real participants see it.",
+    changes: [...text.matchAll(/^(c\d+): /gm)].map((m) => ({ id: m[1], change: "Fix this in the study." })),
+    wording: noted.length ? [{ q: "manip_ai", problem: "People are not sure what 'made with AI' covers.", change: "Change the question to: Did the ad say that a computer program made the picture? / هل ذكر الإعلان أن برنامج حاسوب صنع الصورة؟", people: noted, important: true }] : [],
+  };
+}
+
+/** The scripted change after a pilot: one question reworded, then the build is finished again. */
+function changeTurn(n: number): { name: string; input: Record<string, unknown> } | null {
+  const turns = [
+    { name: "update_question", input: { variable: "manip_ai", text: t("Did the ad say that a computer program made the picture?", "هل ذكر الإعلان أن برنامج حاسوب صنع الصورة؟"), why: "The researcher chose this change." } },
+    { name: "finish_build", input: { summary: "Made the changes you chose.", to_do: ["Paste your approved consent text", "Upload the two ad images"], why: "The changes are done." } },
+  ];
+  return turns[n] ?? null;
+}
+
 const usage = { input_tokens: 0, output_tokens: 0 } as Anthropic.Beta.BetaUsage;
 
 export const fakeClient = {
   beta: {
     messages: {
-      async create(params: { messages: Anthropic.Beta.BetaMessageParam[]; tools?: unknown[] }): Promise<Anthropic.Beta.BetaMessage> {
+      async create(params: { messages: Anthropic.Beta.BetaMessageParam[]; tools?: unknown[]; output_config?: { format?: unknown } }): Promise<Anthropic.Beta.BetaMessage> {
         await new Promise((r) => setTimeout(r, 600));
         const base = { id: "fake", type: "message", role: "assistant", model: "fake", stop_sequence: null, usage, container: null } as unknown as Anthropic.Beta.BetaMessage;
+        const schema = (params.output_config?.format as { schema?: { properties?: Record<string, unknown> } } | undefined)?.schema;
+        if (schema?.properties?.people || schema?.properties?.wording) return { ...base, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(pilotReply(schema, String(params.messages[0].content))), citations: null }] } as Anthropic.Beta.BetaMessage;
         if (!params.tools) return { ...base, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(PLAN), citations: null }] } as Anthropic.Beta.BetaMessage;
         const n = params.messages.filter((m) => m.role === "assistant").length;
-        const turn = buildTurn(n, idsFrom(params.messages));
+        const asked = params.messages.findLastIndex((m) => m.role === "user" && typeof m.content === "string" && !m.content.startsWith("[continue]"));
+        const turn = asked > 0 ? changeTurn(params.messages.slice(asked).filter((m) => m.role === "assistant").length) : buildTurn(n, idsFrom(params.messages));
         if (!turn) return { ...base, stop_reason: "end_turn", content: [{ type: "text", text: "Done.", citations: null }] } as Anthropic.Beta.BetaMessage;
         return { ...base, stop_reason: "tool_use", content: [{ type: "tool_use", id: `toolu_${n}`, name: turn.name, input: turn.input }] } as unknown as Anthropic.Beta.BetaMessage;
       },

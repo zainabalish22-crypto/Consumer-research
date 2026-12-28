@@ -1,10 +1,18 @@
-import { IBM_Plex_Sans_Arabic, JetBrains_Mono, Manrope, Noto_Kufi_Arabic, Sora } from "next/font/google";
+import { preload } from "react-dom";
+import "./fonts.css";
 
 /** Sora (display), Manrope (reading and interface), JetBrains Mono (labels and data), Noto Kufi Arabic and IBM Plex Sans Arabic. */
-const sora = Sora({ subsets: ["latin"], weight: ["300", "400", "600"], variable: "--font-sora", display: "swap" });
-const manrope = Manrope({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-manrope", display: "swap" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-jetbrains", display: "swap" });
-const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["300", "400", "600"], variable: "--font-kufi", display: "swap" });
-const plexAr = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600"], variable: "--font-plex-ar", display: "swap" });
+export const MAIN_FONTS = [
+  "/fonts/sora-v17/latin.woff2",
+  "/fonts/manrope-v23/latin.woff2",
+  "/fonts/jetbrains-mono-v24/latin.woff2",
+  "/fonts/noto-kufi-arabic-v27/arabic.woff2",
+  "/fonts/ibm-plex-sans-arabic-v15/arabic-400.woff2",
+  "/fonts/ibm-plex-sans-arabic-v15/arabic-500.woff2",
+  "/fonts/ibm-plex-sans-arabic-v15/arabic-600.woff2",
+];
 
-export const fontVars = [sora, manrope, jetbrains, kufi, plexAr].map((f) => f.variable).join(" ");
+/** Asks the browser for the main script of each font before it has read the styles. The rest is fetched when a page needs it. */
+export function preloadFonts() {
+  for (const file of MAIN_FONTS) preload(file, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+}

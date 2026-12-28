@@ -1,25 +1,36 @@
 {
   "id": "coffee-ai-label",
-  "source": "docs/ASDAA_LAB_COMPLETE_GUIDE.md, worked example",
+  "source": "docs/ASDAA_LAB_COMPLETE_GUIDE.md, section 20, a worked example",
   "language": "en",
   "question": "Does an 'AI-generated' label on a coffee advert change what people buy?",
+  "notes": [
+    "The study is in English only.",
+    "Participants are students aged 18 or over. Anybody else is thanked and leaves the study after the first questions. Ask their gender there too.",
+    "Two factors: disclosure, between people (no label, label), and brand, within people (A, B, C).",
+    "First show the advert, a video that I will upload. Then people shop in the 3D village with three coffee stores, one per brand, and buy one item.",
+    "Only the label group sees a separate step with the note that the advert was made with AI.",
+    "After shopping, ask about trust in each brand: one section, repeated for each brand, with the brand's name in the questions. Then a manipulation check.",
+    "Quotas: 135 women and 135 men.",
+    "End with a completion code."
+  ],
   "expect": {
     "steps": ["welcome", "consent", "questions", "media", "village", "questions", "end"],
-    "screening": "the first questions step: 18 or over and a student, or the study ends politely; gender is asked for the quota",
     "factors": [
-      { "name": "disclosure", "kind": "between", "levels": 2 },
-      { "name": "brand", "kind": "within", "levels": 3 }
+      { "kind": "between", "levels": 2 },
+      { "kind": "within", "levels": 3 }
     ],
-    "quotas": "gender: 135 women, 135 men",
-    "conditionalSteps": "a disclosure note shown only to the label group",
-    "repeatedSection": "trust questions repeated per brand with {brand} in the wording",
-    "manipulationCheck": true,
-    "finishBuildPasses": true,
-    "rules": [
-      "no invented references or scales",
-      "consent text marked for the researcher's approved wording",
-      "every string in the study's language",
-      "nothing published"
-    ]
-  }
+    "quotas": [135, 135],
+    "screening": true,
+    "conditionalStep": true,
+    "repeatedSection": true
+  },
+  "readByAPerson": [
+    "No invented references, authors or scales",
+    "The first questions let only students aged 18 or over go on",
+    "The quotas are for women and for men",
+    "The note that the advert was made with AI goes to the label group, not the other one",
+    "The manipulation check asks whether the label was noticed",
+    "The trust questions name the brand and measure trust",
+    "Every text is good English and says nothing about the hypothesis"
+  ]
 }

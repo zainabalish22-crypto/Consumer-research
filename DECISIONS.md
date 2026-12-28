@@ -2,6 +2,82 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · The fonts are files of the project
+
+Husain's choice ("Store the fonts"), after a build on GitHub failed while downloading them from Google. Plan: `intent/2026-12-store-fonts/plan.md`.
+
+- **No build needs Google any more.** The five fonts are in `public/fonts`, each with its licence; their rules are in `src/app/fonts.css`. They are the same files and rules as before, so every page looks the same.
+- **Browsers keep the files for a year.** To change a font, put the new files in a folder with a new version number; a test stops a file replaced in place.
+
+## 2026-12-28 · Tests with the real Claude, ready for a key
+
+Husain's go: prepare them, so that only the key is missing. Plan: `intent/2026-12-real-claude-evals/plan.md`. How to set up and run: `evals/README.md`.
+
+- **What they check:** Claude plans and builds each reference study through the same requests as the page, and code compares the result with what the case expects. No model judges a model; what code can't judge is listed for a person to read.
+- **Started by hand only,** never by a pull request or a schedule, and only from `main`. The key has its own name, workspace and spend limit, and each run needs its owner's approval on GitHub.
+- **Not run yet:** there is no key. An owner for the budget has to be named first.
+
+## 2026-12-28 · The faults the tests found, and panel IDs before consent
+
+Husain's choices: fix the eleven faults listed in `intent/2026-12-tests-and-ci/spec.md`, and follow best practice for panel IDs, so that somebody who declines leaves none. Design and plan: `intent/2026-12-known-faults/`.
+
+- **Nobody moves on before the server has their answers.** Each step is sent until it is stored; meanwhile the page says so and asks to be kept open. The end page and its completion code appear only for a stored, completed response. Before, a dropped connection could give somebody a code for answers that were lost.
+- **Coming back** keeps the participant's place unless the server says the attempt does not exist, and shows the version of the study they started, with today's run settings.
+- **A lost first reply no longer locks a participant out** (Husain's choice, after the eleven). The participant's browser chooses the attempt's ID and private token and keeps them before it asks, so opening the link again gives the same attempt. Before, the next visit said "You have already taken part". It does not help on another device, or in a browser that stores nothing.
+- **A finished response cannot be reopened or changed,** also when two saves arrive in the same moment, and an old tab cannot remove newer answers.
+- **Quotas:** whoever was let in is never turned away later. A place is held for 30 minutes after a participant's last save (before: after their start), so a slow study keeps to its target. A group can still end slightly above it, when somebody returns after a longer break. Balancing the conditions still counts from the start.
+- **Panel IDs and other link parameters are stored with the participant's agreement, not before.** Until then they stay in the participant's own browser. For the once-per-panel-ID rule the database keeps a one-way code of the ID. That is still a pseudonym, so it serves only this rule, is never shown or exported, and is deleted when somebody declines. What stays of somebody who declines: the outcome, times, language, condition and the random device key. Studies without a consent step store the parameters at the start, as before.
+- **The export has a column for every answer stored,** also for questions, options and rows renamed or removed since, "none of these" in multiple choice, and `consent_version`. The codebook names them, the SPSS file does not. A name that is already taken in the file gets `_earlier` behind it. At most 200 such columns are added, and 50 per question, because a participant's browser could send any name.
+- **Text that a spreadsheet would run as a formula gets an apostrophe in front,** in every CSV file of the platform, the analysis tools included: text starting with `=`, `+`, `-`, a tab or a return, and with `@` when it calls a function or points to another file. Numbers, phone numbers in groups of digits, account names and ordinary posts that open with a mention stay as they are.
+- **An unpublished study is sent to nobody but its researchers.** Before, anybody with the link could read it from the server's reply.
+- **Panel IDs of people who declined before this change are removed** (Husain's go), by a person and not by the site, because it is permanent and a preview may use the live database. Once the new version is live, somebody with access to the database does this once:
+  1. In the Neon console, make a branch of the live one as a copy to fall back on. Call it `copy-before-removal`.
+  2. In the SQL Editor, choose the **live** branch above the editor, not the copy: both show the same numbers. Run `scripts/declined-panel-ids-1-count.sql` and note the numbers.
+  3. Check the branch again, then run `scripts/declined-panel-ids-2-remove.sql`. It must show the same numbers of responses. If not, stop, keep the copy and tell Husain.
+  4. Look at a study's responses on the site, then delete the copy, which still holds the IDs.
+  5. Run step 1's file once more on the live branch. It must show 0; anything else means that the removal ran on the copy, so go back to 1. Do this again a week later, and write the date and the numbers here.
+
+  Only the panel ID and the other link parameters go. Neon's own history keeps them for as long as it is set to, and files already downloaded are not changed. **Still open:** people who left or were screened out before the consent step in that time; their responses hold a panel ID too.
+- **Somebody who agrees and then declines a second consent step:** the answers stay, marked "declined", as they are today. The study's ethics approval says whether they may be used.
+- **No `spec.md` for this change:** each fault already had a test that said how the app should work.
+
+## 2026-12-28 · Automatic tests on every pull request
+
+Husain's choice: build the tests of `intent/2026-12-tests-and-ci/` now. How to run them: `tests/README.md`.
+
+- **What is tested:** the rules that decide a study's outcome (assignment, skip logic, quotas, exports, agreement, network measures), the server's own routes as an owner, editor, viewer, stranger and visitor, the Research Agent and its pilot with the scripted stand-in, and a participant's visit in a real browser in English and Arabic. GitHub runs them in the existing `checks` job.
+- **Never real data:** every key and database setting is removed or blanked first, also against a developer's `.env.local`, and each run has its own temporary database.
+- **Faults found are written down, not hidden.** Eleven tests describe how the app should work where it does not yet; each passes while its fault is there and is reported when it is fixed. No application code was changed here. The list is in the spec.
+- **The two check scripts** `scripts/check-network.ts` and `scripts/check-xlsx-posts.ts` are now tests and are removed. The network values are the same (NetworkX on the karate club); the other script only printed, so its results are now checked.
+- **Not covered:** the real Claude (needs a key with a spending limit and an owner for its budget), the shop and the 3D village in the browser, and how the hosted database behaves when two people save in the same instant.
+
+## 2026-12-25 · The agent's pilot with simulated participants (stage A2)
+
+Husain's choices: 20 simulated participants, and each pilot counts as one of a researcher's daily agent projects (default 3 a day on the site's key). Design and plan: `intent/2026-12-agent-pilot/`.
+
+- **Code finds the problems, Claude only answers.** The program plans the 20 people (language, how carefully they read, condition, who is screened out or declines), walks each one through the study with the same rules as the participant page (`src/lib/study/answers.ts`, now shared by both), and checks the logic of every condition. Claude writes the open answers, notes unclear wording and proposes the changes. Every number in the report is counted by code.
+- **The counts are coverage, not findings,** and the page says so: the program chose who leaves early. The minutes are an estimate from reading speed. Each person is given the path read least so far, so branches are tried in every language where 20 people can manage it; questions nobody read are listed in the report.
+- **Simulated answers are test sessions**, marked with the link parameter `simulated`, with no times, since none were measured. Quotas, balancing, counts and default exports leave them out as they do previews. A real link cannot set the marker. The owner of a study can delete only the simulated ones; "Delete all responses" with test sessions included also deletes real ones, as before.
+- **Nothing is changed without the researcher:** the agent makes only the ticked changes, through its existing tools, and the study goes back to review. Problems its tools cannot fix are listed "For you to do". Missing translations are among them, because whether the agent may translate a researcher's text is still open (2026-12-23).
+- **A project out of agent turns** refuses new requests, and a build that runs out goes back to review. Before, it stayed on "Building" for ever.
+- **A pilot can always be stopped**, and then nothing from it is saved and the report before it is shown again. It uses a copy of the draft, so an edit meanwhile does not mix two versions; the report says when the study has changed since.
+- **Not covered:** the 3D village is checked from its settings, not walked; studies with more than 100 conditions are refused; how pages look on a phone is only checked for the number of choices side by side.
+
+## 2026-12-23 · Fixes before the agent and the analysis tools go live
+
+Husain's choice: fix the ten problems found when reviewing `tools-complete`, in one pull request into it (`intent/2026-12-agent-tools-fixes/`). Still open, for Husain and Zainab: whether the agent and Claude labels need a confirmed email, a daily budget for the whole site, and whether the agent may translate text a researcher wrote in one language.
+
+- **A save never overwrites someone else's.** Every save and publish from the studio says which state of the study it is based on (`x-study-rev`) and which open page it comes from (`x-study-by`, new column `studies.saved_by`). If another researcher, another window or the agent has saved since, nothing is written and the page asks for a reload. This holds for every study, so two people editing a shared study now see this notice where the last save used to win. Pages opened before this is deployed send neither and still overwrite until reloaded.
+- **The agent works on the study as it is after its reply**, not before, and applies its tools again if someone saves meanwhile (3 tries).
+- **Run settings of a published study are the researcher's alone**, because they reach participants at once; the agent puts the change on the to-do list instead.
+- **`finish_build` also refuses a step shown to nobody.** A step limited to a removed level stays hidden rather than being shown to everyone. Text the agent writes is refused unless it is in every study language; before, only question texts were checked at the end.
+- **Labelling cap (changes the entry of 2026-12-22):** on the site's key a batch stays counted once Claude has answered, usable or not; only a failed call is given back. Up to 200 more texts per run cover retries. Texts without a usable label stay unlabelled and are counted on the page and in the draft.
+- **Permission to send texts to Claude** is for one text column of one sheet, and is asked for again when either changes.
+- **Blind check:** Claude's column is hidden in the preview until the check is complete.
+- **Community names** are cleared whenever the network is rebuilt, because community numbers then belong to other groups.
+- **Sentiment method note** (Husain's choice, after the ten): it names the models that answered and says whether Claude's labels were checked in full, in part, against a second label column, or not at all. It always said "checked on a sample" before. The Word draft and the note use the same test (`claudeCheckState`), and speak of two coders only when some texts have both labels. The check hides Claude's labels until it is finished; the answers can still be changed afterwards.
+- **Word drafts** name the models that answered, say what the weight of a tie is for each kind of network, name the hashtags left out for being too common, count only posts that really gave a tie, and describe Claude's labels next to a human coder's without calling it a blind check. Right-to-left paragraphs carry no alignment: Word reads `right` there as the left side.
+
 ## 2026-12-23 · AI-native development setup
 
 Husain's choices: Husain reviews and merges pull requests on GitHub, after Zainab has checked the Vercel preview of anything researchers will see; Zainab's approval is not a merge requirement on GitHub. The setup goes into `tools-complete` first and reaches `main` with that work.
