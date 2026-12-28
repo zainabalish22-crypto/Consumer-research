@@ -371,7 +371,7 @@ All files are UTF-8 with a byte-order mark, so Excel shows Arabic correctly. Tex
 | `session_id` | The participant's attempt |
 | `study_version` | The published version answered |
 | `test` | 1 for test sessions |
-| `status` | completed, active (unfinished), screened, declined |
+| `status` | completed, active (unfinished), screened, declined. Declined with a `consent_version` means the person agreed first and declined a later consent step; whether those answers may be used is for the study's ethics approval to say |
 | `lang` | en or ar |
 | `cond_<factor>` | Between-subjects level (value) |
 | `order_<factor>` | Within-subjects order, e.g. `A>B>C` |

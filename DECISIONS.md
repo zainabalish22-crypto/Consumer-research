@@ -15,7 +15,15 @@ Husain's choices: fix the eleven faults listed in `intent/2026-12-tests-and-ci/s
 - **The export has a column for every answer stored,** also for questions, options and rows renamed or removed since, "none of these" in multiple choice, and `consent_version`. The codebook names them, the SPSS file does not. A name that is already taken in the file gets `_earlier` behind it. At most 200 such columns are added, and 50 per question, because a participant's browser could send any name.
 - **Text that a spreadsheet would run as a formula gets an apostrophe in front,** in every CSV file of the platform, the analysis tools included: text starting with `=`, `+`, `-`, a tab or a return, and with `@` when it calls a function or points to another file. Numbers, phone numbers in groups of digits, account names and ordinary posts that open with a mention stay as they are.
 - **An unpublished study is sent to nobody but its researchers.** Before, anybody with the link could read it from the server's reply.
-- **Not done, for the owners to decide:** removing the panel IDs of people who declined before this change, and what to do with the answers of somebody who agrees and then declines a second consent step (they are kept, marked "declined").
+- **Panel IDs of people who declined before this change are removed** (Husain's go), by a person and not by the site, because it is permanent and a preview may use the live database. Once the new version is live, somebody with access to the database does this once:
+  1. In the Neon console, make a branch of the live one as a copy to fall back on. Call it `copy-before-removal`.
+  2. In the SQL Editor, choose the **live** branch above the editor, not the copy: both show the same numbers. Run `scripts/declined-panel-ids-1-count.sql` and note the numbers.
+  3. Check the branch again, then run `scripts/declined-panel-ids-2-remove.sql`. It must show the same numbers of responses. If not, stop, keep the copy and tell Husain.
+  4. Look at a study's responses on the site, then delete the copy, which still holds the IDs.
+  5. Run step 1's file once more on the live branch. It must show 0; anything else means that the removal ran on the copy, so go back to 1. Do this again a week later, and write the date and the numbers here.
+
+  Only the panel ID and the other link parameters go. Neon's own history keeps them for as long as it is set to, and files already downloaded are not changed. **Still open:** people who left or were screened out before the consent step in that time; their responses hold a panel ID too.
+- **Somebody who agrees and then declines a second consent step:** the answers stay, marked "declined", as they are today. The study's ethics approval says whether they may be used.
 - **No `spec.md` for this change:** each fault already had a test that said how the app should work.
 
 ## 2026-12-28 · Automatic tests on every pull request

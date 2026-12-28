@@ -65,6 +65,22 @@ Taken in: the race that reopens a finished attempt, endings for failures that do
 
 **Tests.** Server: the same start twice, and at once, gives one attempt with one condition; the same ID with another token or for another study, or malformed; a completed attempt; a study closed meanwhile; the panel ID before consent. Browser: first reply lost, first request lost, study closed meanwhile, a server that makes its own keys, a deleted response.
 
+## H. The two decisions left open (Husain: "go for all", 2026-12-28)
+**Panel IDs of people who declined before this change are removed.** Permanent, on live research data, so it is no start-up code: a preview deployment may use the live database, and would then delete before anything is merged or anybody has seen how many rows it concerns. Instead two SQL files that a person with access to the database runs once in Neon's SQL editor, after this change is live (the old version would go on storing them):
+- `scripts/declined-panel-ids-1-count.sql` changes nothing. It shows how many responses it concerns, per study and in total, with the database's name and its number of responses, so that a wrong database is noticed. A copy (a Neon branch) looks the same, so the steps in `DECISIONS.md` name the branch and end with a count after the copy is deleted.
+- `scripts/declined-panel-ids-2-remove.sql` empties `data.params` and `panel_id` of the same rows and shows the same numbers. Running it again changes nothing.
+- **Which rows:** real responses (`not test`; simulated ones carry their mark in `params`), status "declined", with something to remove, and no sign of an agreement: neither the answer `consent_version` (whatever its value) nor the event `consent_given`. Both have been recorded since 2026-11-10, before the first response reached the database (2026-11-27). Whoever agreed first and declined a later consent step is left alone.
+- **What stays:** everything else in those rows: outcome, times, language, condition, device key, and any answers, events, flags and basket from before the consent step. Somebody who declines today leaves less than that. Husain's go was for the panel IDs; the other link parameters go with them, because a panel puts more than one ID in its link and the setting that names it may have changed since.
+- **What "removed" does not cover:** Neon's own history for as long as it keeps one, and files researchers have already downloaded.
+- **Effect:** such a person could take part again under the once-per-panel-ID rule, as anybody who declines can since this change.
+- **Not included, a separate question to the owners:** people who left before the consent step, or were screened out before it. Their old rows hold a panel ID too.
+
+**Answers of somebody who agrees and then declines a second consent step stay as they are**, marked "declined". Nothing to build; the guide says what the mark means.
+
+**Planner's review.** SQL files rather than start-up code is right. Taken in: one statement per file, the database's name and total, missing or empty fields, the honest list of what stays, a second count a week later.
+
+**Test.** The two files are run as they are on the test database, with old rows of each kind (declined, declined after questions, nothing but an ID, agreed then declined, agreed to an empty version, only the event, completed, left, screened out, preview) and two studies: the count changes nothing, equals the rows changed, and a second run changes none.
+
 ## Independent review (2026-12-28)
 Taken in: an older answer could repeat a built-in column's name (`status`); the quota is checked again when somebody repeats a step with another answer; attention flags are added up like answers; one unexpected error no longer stops later saves; ordinary posts that open with a mention get no apostrophe; the page fades while a slow save runs; two more browser tests. Left as it is, because it is rare: after a lost reply and a reload, answers that the repeated step no longer asks for stay stored, and two tabs of one participant saving in the same instant can still drop each other's newest answer.
 

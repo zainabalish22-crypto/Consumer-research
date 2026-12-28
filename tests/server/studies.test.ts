@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as account from "@/app/api/account/route";
@@ -12,7 +12,7 @@ import * as attempt from "@/app/api/run/session/[id]/route";
 import { sql } from "@/lib/db";
 import { alreadyTookPart } from "@/lib/server/studies";
 import type { Session, Study } from "@/lib/study/types";
-import { count, design, factor, q, section, study } from "../helpers/study";
+import { count, design, factor, q, section, session, study } from "../helpers/study";
 import { begin, call, load, openStudy, published, publishStudy, put, researcher, resume, saveStudy, share, stored, takePart, type Researcher } from "../helpers/site";
 
 let owner: Researcher, editor: Researcher, viewer: Researcher, stranger: Researcher;
@@ -407,6 +407,49 @@ describe("a panel ID and the link's other parameters", () => {
     await sql`update sessions_run set panel_id = 'OLD-1' where id = ${a.session.id}`;
     expect((await begin(s.id, { params: { pid: "OLD-1" } })).body.error).toBe("repeat");
     expect((await begin(s.id, { params: { pid: "NEW-1" } })).status).toBe(200);
+  });
+});
+
+describe("removing the panel IDs stored earlier for people who declined (scripts/declined-panel-ids-*.sql)", () => {
+  /** Runs a file as it is, as somebody would who pastes it into the database's console. */
+  const run = (file: string) => sql<{ study: string; responses: number }>([readFileSync(join(process.cwd(), "scripts", file), "utf8")] as never);
+  const COUNT = "declined-panel-ids-1-count.sql";
+  const REMOVE = "declined-panel-ids-2-remove.sql";
+  const rows = (s: Study) => sql<{ id: string; panel_id: string | null; data: Session; updated_at: Date }>`select id, panel_id, data, updated_at from sessions_run where study_id = ${s.id} order by id`;
+
+  it("empties them for those who never agreed, and touches nothing else", async () => {
+    const [s, other] = [await published(owner, simple()), await published(owner, simple())];
+    const params = { pid: "PANEL-7", SESSION_ID: "abc" };
+    /** A response as the version before stored it: the panel ID itself, whatever the outcome. */
+    const old = async (id: string, status: Session["status"], more: Partial<Session> = {}, to = s, test = false) => {
+      const data = session(to, { id, status, params, test, answers: {}, ...more });
+      await sql`insert into sessions_run (id, study_id, version, test, status, device_key, panel_id, token_hash, data)
+        values (${id}, ${to.id}, 1, ${test}, ${status}, ${`device-${id}`}, 'PANEL-7', 'x', ${JSON.stringify(data)}::jsonb)`;
+    };
+    await old("a-declined", "declined", { events: [{ t: 1, type: "consent_declined" }] });
+    await old("b-declined-after-questions", "declined", { answers: { gender: "1" } });
+    await old("c-other-study", "declined", {}, other);
+    await old("a-nothing-but-id", "declined", { answers: undefined, events: undefined, params: undefined });
+    const gone = ["a-declined", "a-nothing-but-id", "b-declined-after-questions", "c-other-study"];
+    await old("d-agreed-first", "declined", { answers: { consent_version: "3" } });
+    await old("e-agreed-without-version", "declined", { events: [{ t: 1, type: "consent_given" }, { t: 2, type: "consent_declined" }] });
+    await old("e-agreed-to-empty-version", "declined", { answers: { consent_version: "" } });
+    await old("f-completed", "completed", { answers: { consent_version: "3" } });
+    await old("g-left", "active");
+    await old("h-screened", "screened");
+    await old("i-preview", "declined", {}, s, true);
+    const before = [...(await rows(s)), ...(await rows(other))];
+
+    const all = (await sql<{ n: number }>`select count(*)::int as n from sessions_run`)[0].n;
+    const perStudy = [{ study: s.id, responses: 3 }, { study: other.id, responses: 1 }].sort((x, y) => (x.study < y.study ? -1 : 1));
+    const counted = await run(COUNT);
+    expect(counted).toEqual([...perStudy, { study: "all studies", responses: 4 }].map((x) => ({ ...x, database: expect.any(String), all_responses: all })));
+    expect([...(await rows(s)), ...(await rows(other))]).toEqual(before);
+
+    expect(await run(REMOVE)).toEqual([...perStudy, { study: "all studies", responses: 4 }]);
+    expect([...(await rows(s)), ...(await rows(other))]).toEqual(before.map((r) => (gone.includes(r.id) ? { ...r, panel_id: null, data: { ...r.data, params: {} } } : r)));
+    // Nothing is left to do, and doing it again does nothing.
+    expect([(await run(COUNT)).map((x) => x.responses), await run(REMOVE)]).toEqual([[0], [{ study: "all studies", responses: 0 }]]);
   });
 });
 
