@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SCENES_LIVE } from "@/config/site";
-import { fontVars } from "../fonts";
+import { preloadFonts } from "../fonts";
 import "../globals.css";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -10,8 +10,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function PrototypeLayout({ children }: { children: React.ReactNode }) {
   // The 3D files are not on the live site yet (see src/config/site.ts).
   if (!SCENES_LIVE) notFound();
+  preloadFonts();
   return (
-    <html lang="en" className={fontVars}>
+    <html lang="en">
       <body className="antialiased">{children}</body>
     </html>
   );

@@ -2,6 +2,13 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · The fonts are files of the project
+
+Husain's choice ("Store the fonts"), after a build on GitHub failed while downloading them from Google. Plan: `intent/2026-12-store-fonts/plan.md`.
+
+- **No build needs Google any more.** The five fonts are in `public/fonts`, each with its licence; their rules are in `src/app/fonts.css`. They are the same files and rules as before, so every page looks the same.
+- **Browsers keep the files for a year.** To change a font, put the new files in a folder with a new version number; a test stops a file replaced in place.
+
 ## 2026-12-28 · Tests with the real Claude, ready for a key
 
 Husain's go: prepare them, so that only the key is missing. Plan: `intent/2026-12-real-claude-evals/plan.md`. How to set up and run: `evals/README.md`.

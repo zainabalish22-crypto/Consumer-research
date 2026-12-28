@@ -3,7 +3,7 @@ import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { dirOf, routing } from "@/i18n/routing";
-import { fontVars } from "../fonts";
+import { preloadFonts } from "../fonts";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -26,8 +26,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  preloadFonts();
   return (
-    <html lang={locale} dir={dirOf(locale)} className={fontVars}>
+    <html lang={locale} dir={dirOf(locale)}>
       <body className="antialiased">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
