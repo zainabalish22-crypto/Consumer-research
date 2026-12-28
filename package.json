@@ -16,7 +16,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "evals": "vitest run --config vitest.evals.config.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

@@ -2,6 +2,14 @@
 
 Choices made during the rebuild, newest first. `docs/PLATFORM_BRIEF.md` is the functional specification; where a decision here changes it, the decision says so.
 
+## 2026-12-28 · Tests with the real Claude, ready for a key
+
+Husain's go: prepare them, so that only the key is missing. Plan: `intent/2026-12-real-claude-evals/plan.md`. How to set up and run: `evals/README.md`.
+
+- **What they check:** Claude plans and builds each reference study through the same requests as the page, and code compares the result with what the case expects. No model judges a model; what code can't judge is listed for a person to read.
+- **Started by hand only,** never by a pull request or a schedule, and only from `main`. The key has its own name, workspace and spend limit, and each run needs its owner's approval on GitHub.
+- **Not run yet:** there is no key. An owner for the budget has to be named first.
+
 ## 2026-12-28 · The faults the tests found, and panel IDs before consent
 
 Husain's choices: fix the eleven faults listed in `intent/2026-12-tests-and-ci/spec.md`, and follow best practice for panel IDs, so that somebody who declines leaves none. Design and plan: `intent/2026-12-known-faults/`.
